@@ -200,7 +200,7 @@ fun ThemesScreen() {
                 Slider(ThemeStore.customHue, { ThemeStore.setHue(it) }, valueRange = 0f..360f)
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Fondo oscuro", Modifier.weight(1f))
-                    Switch(ThemeStore.customDark, { ThemeStore.setCustomDark(it) })
+                    Switch(ThemeStore.customDark, { ThemeStore.updateCustomDark(it) })
                 }
             }
         }
@@ -212,7 +212,7 @@ fun ThemesScreen() {
                         Text("Cristal (glassmorphism)")
                         Text("Paneles translúcidos con borde de luz", color = cs.onSurfaceVariant, fontSize = 12.sp)
                     }
-                    Switch(ThemeStore.glass, { ThemeStore.setGlass(it) })
+                    Switch(ThemeStore.glass, { ThemeStore.updateGlass(it) })
                 }
                 Spacer(Modifier.height(10.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

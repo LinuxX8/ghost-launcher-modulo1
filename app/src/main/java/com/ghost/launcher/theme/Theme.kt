@@ -106,13 +106,13 @@ object ThemeStore {
         prefs.edit().putFloat("hue", h).putString("id", "custom").apply()
     }
 
-    fun setCustomDark(v: Boolean) {
+    fun updateCustomDark(v: Boolean) {
         customDark = v
         themeId = "custom"
         prefs.edit().putBoolean("cdark", v).putString("id", "custom").apply()
     }
 
-    fun setGlass(v: Boolean) {
+    fun updateGlass(v: Boolean) {
         glass = v
         prefs.edit().putBoolean("glass", v).apply()
     }
