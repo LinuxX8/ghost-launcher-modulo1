@@ -97,8 +97,8 @@ fun HomeScreen(onGo: (Section) -> Unit) {
             Text("Estado del proyecto", fontWeight = FontWeight.Bold)
             Spacer(Modifier.height(4.dp))
             Text(
-                "Listos: temas, navegación, descargas, versiones y perfiles. " +
-                    "Siguen: mods con Modrinth, modpacks, shaders y texturas, y login de Microsoft.",
+                "Módulo 1 listo: temas, navegación y descargas. " +
+                    "Siguen: versiones, mods, modpacks, shaders y texturas, y login de Microsoft.",
                 color = cs.onSurfaceVariant
             )
         }
@@ -295,7 +295,7 @@ fun SettingsScreen() {
             Spacer(Modifier.height(4.dp))
             Text(
                 "Launcher de Minecraft Java para Android, en desarrollo por módulos.\n" +
-                    "Versión $ver · Módulos 1 y 2: temas, descargas, versiones y perfiles.",
+                    "Versión $ver · Módulo 1: temas, navegación y descargas.",
                 color = cs.onSurfaceVariant
             )
         }

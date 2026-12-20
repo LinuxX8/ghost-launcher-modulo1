@@ -1,6 +1,6 @@
 # Ghost Launcher (Android)
 
-Launcher de Minecraft Java para Android. Esta es la entrega de los **Módulos 1 y 2**:
+Launcher de Minecraft Java para Android. Esta es la entrega del **Módulo 2** (incluye todo el Módulo 1):
 temas (Ghost, Oscuro, Claro, Feather, Midnight, RGB y personalizado, con fondo de imagen y efecto cristal),
 navegación con las 10 secciones, intro animada y un administrador de descargas real
 (progreso, velocidad, tiempo restante, pausar, reanudar, cancelar e historial).
@@ -17,6 +17,13 @@ navegación con las 10 secciones, intro animada y un administrador de descargas 
 
 Si el flujo falla, copia el error del paso que salió en rojo y pásamelo para corregirlo.
 
+## Módulo 2: Versiones
+- Lista oficial de Mojang (releases, snapshots y antiguas) con buscador; usa la última copia guardada si no hay internet.
+- Perfiles con versión de Minecraft, cargador (Vanilla, Fabric, Quilt, Forge, NeoForge), RAM y argumentos de JVM. Se pueden editar después.
+- Instalación con progreso: cliente, librerías y recursos, con verificación SHA-1; si se corta, reintentar salta lo ya descargado.
+- Fabric y Quilt quedan instalados por completo. Forge y NeoForge descargan su instalador oficial; se ejecutará cuando exista el runtime de Java (módulo de lanzamiento).
+- Los archivos del juego van en `Android/data/com.ghost.launcher/files/game`.
+
 ## Actualizaciones
 El actualizador ya está configurado para consultar `LinuxX8/ghost-launcher-modulo1`.
 Para publicar una versión: crea una etiqueta `v0.1.0` (Releases > Draft a new release) y el flujo adjunta los APK.
@@ -24,11 +31,5 @@ Para publicar una versión: crea una etiqueta `v0.1.0` (Releases > Draft a new r
 ## Límites actuales
 - Las descargas corren mientras la app está abierta (sin servicio en segundo plano todavía).
 - El APK "release" está firmado con la llave de debug: sirve para instalar, no para Play Store.
-- Versiones, Mods, Modpacks, Shaders/Texturas y Perfil se construyen en los módulos 2 a 6.
-
-## Módulo 2 (versiones y perfiles)
-- Perfiles independientes con carpeta de juego propia y RAM configurable.
-- Vanilla, Fabric y Quilt se descargan completos desde las APIs oficiales (Mojang, Fabric Meta, Quilt Meta) con verificación SHA-1.
-- Forge y NeoForge: se descarga el instalador oficial. Para ejecutarlo hace falta el runtime de Java (módulo de ejecución).
-- "Reparar o actualizar" vuelve a verificar todos los archivos y baja los que falten.
-- Los archivos van a `Android/data/com.ghost.launcher/files/minecraft/`.
+- Las librerías nativas (.so para ARM) y el arranque del juego llegan en el módulo de lanzamiento.
+- Mods, Modpacks, Shaders/Texturas y Perfil se construyen en los módulos 3 a 6.

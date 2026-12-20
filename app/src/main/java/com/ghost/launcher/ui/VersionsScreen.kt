@@ -1,5 +1,8 @@
 package com.ghost.launcher.ui
 
+import android.app.ActivityManager
+import android.content.Context
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -12,200 +15,370 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.ghost.launcher.theme.GlassCard
+import com.ghost.launcher.versions.Catalog
+import com.ghost.launcher.versions.DEFAULT_JVM
+import com.ghost.launcher.versions.Installer
 import com.ghost.launcher.versions.Loader
-import com.ghost.launcher.versions.Mojang
-import com.ghost.launcher.versions.PStatus
+import com.ghost.launcher.versions.McVersion
 import com.ghost.launcher.versions.Profile
+import com.ghost.launcher.versions.ProfileState
 import com.ghost.launcher.versions.ProfileStore
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
-import kotlin.math.roundToInt
+import java.util.UUID
 
+// ───────────────────────── Versiones ─────────────────────────
 @Composable
 fun VersionsScreen() {
-    val profiles by ProfileStore.profiles.collectAsState()
-    val progress by ProfileStore.progress.collectAsState()
-    var showNew by remember { mutableStateOf(false) }
-    var toDelete by remember { mutableStateOf<Profile?>(null) }
+    var creating by rememberSaveable { mutableStateOf(false) }
+    if (creating) NewProfileScreen(onClose = { creating = false })
+    else ProfilesScreen(onNew = { creating = true })
+}
 
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Button({ showNew = true }) { Text("Nuevo perfil") }
-        if (profiles.isEmpty()) {
-            Text(
-                "Aún no tienes perfiles. Crea uno para descargar Minecraft (Vanilla, Fabric, Quilt, Forge o NeoForge).",
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
+/** Tope de RAM para el juego: 60 % de la memoria del equipo, entre 1,5 y 8 GB, en pasos de 512 MB. */
+private fun deviceMaxRam(ctx: Context): Int {
+    val am = ctx.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+    val mi = ActivityManager.MemoryInfo()
+    am.getMemoryInfo(mi)
+    val mb = (mi.totalMem / 1048576L).toInt()
+    return (((mb * 6 / 10) / 512) * 512).coerceIn(1536, 8192)
+}
+
+@Composable
+private fun ProfilesScreen(onNew: () -> Unit) {
+    val cs = MaterialTheme.colorScheme
+    val profiles by ProfileStore.profiles.collectAsState()
+    val progress by Installer.progress.collectAsState()
+    var toDelete by remember { mutableStateOf<Profile?>(null) }
+    var editing by remember { mutableStateOf<Profile?>(null) }
+
+    LazyColumn(
+        Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        item {
+            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Nuevo perfil") }
         }
-        LazyColumn(contentPadding = PaddingValues(bottom = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(profiles, key = { it.id }) { p ->
-                ProfileCard(p, progress[p.id], onDelete = { toDelete = p })
+        if (profiles.isEmpty()) {
+            item {
+                Text(
+                    "Aún no tienes perfiles. Crea uno para elegir la versión de Minecraft, el cargador, la RAM y los argumentos de JVM.",
+                    color = cs.onSurfaceVariant
+                )
             }
         }
+        items(profiles, key = { it.id }) { p ->
+            ProfileCard(p, progress[p.id], onEdit = { editing = p }, onDelete = { toDelete = p })
+        }
     }
-
-    if (showNew) NewProfileDialog { showNew = false }
 
     toDelete?.let { p ->
         AlertDialog(
             onDismissRequest = { toDelete = null },
-            title = { Text("Eliminar ${p.name}") },
-            text = { Text("Se borrará la carpeta de juego de este perfil (mods, mundos y configuración). Las librerías descargadas se conservan.") },
-            confirmButton = { Button({ ProfileStore.delete(p.id); toDelete = null }) { Text("Eliminar") } },
-            dismissButton = { TextButton({ toDelete = null }) { Text("Cancelar") } }
+            title = { Text("Eliminar perfil") },
+            text = { Text("Se quita \"${p.name}\". Los archivos del juego se conservan por si otro perfil los usa.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    Installer.cancel(p.id)
+                    ProfileStore.remove(p.id)
+                    toDelete = null
+                }) { Text("Eliminar") }
+            },
+            dismissButton = { TextButton(onClick = { toDelete = null }) { Text("Cancelar") } }
         )
     }
+    editing?.let { p -> EditDialog(p, onDismiss = { editing = null }) }
 }
 
 @Composable
-private fun ProfileCard(p: Profile, prog: Pair<String, Float>?, onDelete: () -> Unit) {
+private fun ProfileCard(p: Profile, prog: Installer.Progress?, onEdit: () -> Unit, onDelete: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val maxRam = ProfileStore.maxRamMb
-    var ram by remember(p.ramMb) { mutableFloatStateOf(p.ramMb.toFloat().coerceIn(512f, maxRam.toFloat())) }
-    val steps = (((maxRam - 512) / 256) - 1).coerceAtLeast(0)
-
     GlassCard(Modifier.fillMaxWidth()) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(p.name, Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp)
-            Text(
-                p.status.label,
-                color = if (p.status == PStatus.ERROR) cs.error else cs.primary,
-                fontWeight = FontWeight.Bold, fontSize = 13.sp
-            )
+        Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Text(p.summary, color = cs.onSurfaceVariant, fontSize = 13.sp)
+        Text("RAM ${p.ramMb} MB", color = cs.onSurfaceVariant, fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        val status = when (p.state) {
+            ProfileState.PENDING -> "Sin instalar"
+            ProfileState.INSTALLING ->
+                if (prog == null) "Instalando…"
+                else if (prog.total > 0) "${prog.stage} · ${prog.done}/${prog.total}"
+                else prog.stage
+            ProfileState.READY -> "✔ Instalado"
+            ProfileState.WAITING_RUNTIME ->
+                "Descargado. El instalador de ${p.loader.label} se ejecutará cuando exista el runtime de Java (módulo de lanzamiento)."
+            ProfileState.FAILED -> "Error: ${p.error}"
         }
-        Text(
-            "Minecraft ${p.mc} · ${p.loader.label}" + if (p.loaderVersion.isNotEmpty()) " ${p.loaderVersion}" else "",
-            color = cs.onSurfaceVariant, fontSize = 13.sp
-        )
-        if (p.status == PStatus.INSTALLING) {
-            Spacer(Modifier.height(8.dp))
-            LinearProgressIndicator(progress = { prog?.second ?: 0f }, modifier = Modifier.fillMaxWidth())
-            Text(prog?.first ?: "Preparando…", color = cs.onSurfaceVariant, fontSize = 12.sp)
-        }
-        if (p.status == PStatus.ERROR && p.error.isNotEmpty()) {
+        Text(status, fontSize = 13.sp)
+        if (p.state == ProfileState.INSTALLING) {
             Spacer(Modifier.height(6.dp))
-            Text(p.error, color = cs.error, fontSize = 13.sp)
-        }
-        if (p.status == PStatus.INSTALLER_READY) {
-            Spacer(Modifier.height(6.dp))
-            Text(
-                "El instalador oficial ya está descargado. Se ejecutará cuando el launcher tenga su runtime de Java.",
-                color = cs.onSurfaceVariant, fontSize = 12.sp
-            )
-        }
-        Spacer(Modifier.height(8.dp))
-        Text("Memoria RAM: ${ram.roundToInt()} MB", fontSize = 13.sp)
-        Slider(
-            value = ram,
-            onValueChange = { ram = it },
-            onValueChangeFinished = { ProfileStore.setRam(p.id, (ram / 256f).roundToInt() * 256) },
-            valueRange = 512f..maxRam.toFloat(),
-            steps = steps
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (p.status) {
-                PStatus.INSTALLING -> {}
-                PStatus.NEW, PStatus.ERROR -> Button({ ProfileStore.install(p.id) }) { Text("Instalar") }
-                else -> OutlinedButton({ ProfileStore.install(p.id) }) { Text("Reparar o actualizar") }
+            if (prog != null && prog.total > 0) {
+                LinearProgressIndicator(
+                    progress = { prog.done.toFloat() / prog.total },
+                    modifier = Modifier.fillMaxWidth()
+                )
+            } else {
+                LinearProgressIndicator(Modifier.fillMaxWidth())
             }
-            TextButton(onDelete) { Text("Eliminar") }
+        }
+        Spacer(Modifier.height(6.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+            when (p.state) {
+                ProfileState.PENDING -> Button(onClick = { Installer.install(p) }) { Text("Instalar") }
+                ProfileState.FAILED -> Button(onClick = { Installer.install(p) }) { Text("Reintentar") }
+                ProfileState.INSTALLING -> OutlinedButton(onClick = { Installer.cancel(p.id) }) { Text("Cancelar") }
+                else -> {}
+            }
+            TextButton(onClick = onEdit, enabled = p.state != ProfileState.INSTALLING) { Text("Editar") }
+            TextButton(onClick = onDelete) { Text("Eliminar") }
         }
     }
 }
 
 @Composable
-private fun NewProfileDialog(onDismiss: () -> Unit) {
-    val cs = MaterialTheme.colorScheme
-    var name by remember { mutableStateOf("") }
-    var loader by remember { mutableStateOf(Loader.FABRIC) }
-    var filter by remember { mutableStateOf("") }
-    var showAll by remember { mutableStateOf(false) }
-    var selected by remember { mutableStateOf<String?>(null) }
-    var versions by remember { mutableStateOf<List<Mojang.McVersion>?>(null) }
-    var err by remember { mutableStateOf<String?>(null) }
+private fun RamJvmFields(ram: Float, onRam: (Float) -> Unit, jvm: String, onJvm: (String) -> Unit, maxRam: Int) {
+    Text("Memoria RAM: ${ram.toInt()} MB", fontWeight = FontWeight.Bold)
+    Slider(
+        value = ram,
+        onValueChange = onRam,
+        valueRange = 1024f..maxRam.toFloat(),
+        steps = ((maxRam - 1024) / 512 - 1).coerceAtLeast(0)
+    )
+    OutlinedTextField(
+        value = jvm, onValueChange = onJvm,
+        label = { Text("Argumentos de JVM") },
+        modifier = Modifier.fillMaxWidth()
+    )
+}
 
-    LaunchedEffect(Unit) {
-        try {
-            versions = withContext(Dispatchers.IO) { Mojang.versions() }
-        } catch (e: Exception) {
-            err = "No se pudo cargar la lista de versiones: ${e.message}"
-        }
-    }
-    val shown = remember(versions, showAll, filter) {
-        versions.orEmpty()
-            .filter { (showAll || it.type == "release") && it.id.contains(filter.trim()) }
-            .take(80)
-    }
-
+@Composable
+private fun EditDialog(p: Profile, onDismiss: () -> Unit) {
+    val ctx = LocalContext.current
+    val maxRam = remember { deviceMaxRam(ctx) }
+    var name by remember { mutableStateOf(p.name) }
+    var ram by remember { mutableStateOf(p.ramMb.coerceIn(1024, maxRam).toFloat()) }
+    var jvm by remember { mutableStateOf(p.jvmArgs) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nuevo perfil") },
+        title = { Text("Editar perfil") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(name, { name = it }, label = { Text("Nombre (opcional)") }, singleLine = true)
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Loader.values().forEach { l ->
-                        FilterChip(selected = loader == l, onClick = { loader = l }, label = { Text(l.label) })
-                    }
-                }
-                OutlinedTextField(filter, { filter = it }, label = { Text("Buscar versión") }, singleLine = true)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Switch(showAll, { showAll = it })
-                    Spacer(Modifier.width(8.dp))
-                    Text("Mostrar snapshots y antiguas", fontSize = 13.sp)
-                }
-                val e = err
-                if (e != null) Text(e, color = cs.error, fontSize = 13.sp)
-                else if (versions == null) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyColumn(Modifier.height(180.dp)) {
-                    items(shown, key = { it.id }) { v ->
-                        Text(
-                            v.id + if (v.type != "release") "  (${v.type})" else "",
-                            Modifier.fillMaxWidth()
-                                .clickable { selected = v.id }
-                                .background(if (selected == v.id) cs.primary.copy(alpha = 0.25f) else Color.Transparent)
-                                .padding(10.dp)
-                        )
-                    }
-                }
+            Column(
+                Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = name, onValueChange = { name = it },
+                    label = { Text("Nombre") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+                )
+                RamJvmFields(ram, { ram = it }, jvm, { jvm = it }, maxRam)
             }
         },
         confirmButton = {
-            Button(
-                { selected?.let { ProfileStore.create(name.trim(), it, loader) }; onDismiss() },
-                enabled = selected != null
-            ) { Text("Crear e instalar") }
+            TextButton(onClick = {
+                ProfileStore.update(p.id) {
+                    it.copy(name = name.ifBlank { p.name }, ramMb = ram.toInt(), jvmArgs = jvm.trim())
+                }
+                onDismiss()
+            }) { Text("Guardar") }
         },
-        dismissButton = { TextButton(onDismiss) { Text("Cancelar") } }
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun NewProfileScreen(onClose: () -> Unit) {
+    BackHandler(onBack = onClose)
+    val ctx = LocalContext.current
+    val cs = MaterialTheme.colorScheme
+
+    var all by remember { mutableStateOf<List<McVersion>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var loadError by remember { mutableStateOf<String?>(null) }
+    var reload by remember { mutableStateOf(0) }
+    LaunchedEffect(reload) {
+        loading = true
+        loadError = null
+        try {
+            all = Catalog.mcVersions(force = reload > 0)
+        } catch (e: Exception) {
+            loadError = e.message ?: "No se pudo obtener la lista de versiones"
+        }
+        loading = false
+    }
+
+    var name by remember { mutableStateOf("") }
+    var filter by remember { mutableStateOf("release") }
+    var query by remember { mutableStateOf("") }
+    var mc by remember { mutableStateOf<McVersion?>(null) }
+    var loader by remember { mutableStateOf(Loader.VANILLA) }
+    var loaderVersions by remember { mutableStateOf<List<String>>(emptyList()) }
+    var loaderLoading by remember { mutableStateOf(false) }
+    var loaderVer by remember { mutableStateOf<String?>(null) }
+    val maxRam = remember { deviceMaxRam(ctx) }
+    var ram by remember { mutableStateOf(minOf(2048, maxRam).toFloat()) }
+    var jvm by remember { mutableStateOf(DEFAULT_JVM) }
+
+    LaunchedEffect(mc?.id, loader) {
+        loaderVersions = emptyList()
+        loaderVer = null
+        val v = mc
+        if (v != null && loader != Loader.VANILLA) {
+            loaderLoading = true
+            try {
+                loaderVersions = Catalog.loaderVersions(loader, v.id)
+                loaderVer = loaderVersions.firstOrNull()
+            } catch (e: Exception) {
+                loaderVersions = emptyList()
+            }
+            loaderLoading = false
+        }
+    }
+
+    val shown = remember(all, filter, query) {
+        all.filter {
+            val typeOk = when (filter) {
+                "release" -> it.type == "release"
+                "snapshot" -> it.type == "snapshot"
+                else -> it.type.startsWith("old")
+            }
+            typeOk && it.id.contains(query.trim(), ignoreCase = true)
+        }
+    }
+
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text("Nuevo perfil", fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+            TextButton(onClick = onClose) { Text("Cancelar") }
+        }
+
+        OutlinedTextField(
+            value = name, onValueChange = { name = it },
+            label = { Text("Nombre (opcional)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+
+        Text("Versión de Minecraft", fontWeight = FontWeight.Bold)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(selected = filter == "release", onClick = { filter = "release" }, label = { Text("Releases") })
+            FilterChip(selected = filter == "snapshot", onClick = { filter = "snapshot" }, label = { Text("Snapshots") })
+            FilterChip(selected = filter == "old", onClick = { filter = "old" }, label = { Text("Antiguas") })
+        }
+        OutlinedTextField(
+            value = query, onValueChange = { query = it },
+            label = { Text("Buscar (ej. 1.20)") }, singleLine = true, modifier = Modifier.fillMaxWidth()
+        )
+        when {
+            loading -> Text("Cargando versiones…", color = cs.onSurfaceVariant)
+            loadError != null -> {
+                Text("Error: $loadError", color = cs.error)
+                OutlinedButton(onClick = { reload++ }) { Text("Reintentar") }
+            }
+            else -> LazyColumn(Modifier.fillMaxWidth().height(240.dp)) {
+                items(shown, key = { it.id }) { v ->
+                    val sel = mc?.id == v.id
+                    Row(
+                        Modifier.fillMaxWidth()
+                            .background(
+                                if (sel) cs.primary.copy(alpha = 0.22f) else Color.Transparent,
+                                RoundedCornerShape(10.dp)
+                            )
+                            .clickable { mc = v }
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(v.id, fontWeight = if (sel) FontWeight.Bold else FontWeight.Normal, modifier = Modifier.weight(1f))
+                        Text(v.releaseTime.take(10), color = cs.onSurfaceVariant, fontSize = 12.sp)
+                    }
+                }
+            }
+        }
+
+        Text("Cargador", fontWeight = FontWeight.Bold)
+        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Loader.values().forEach { l ->
+                FilterChip(selected = loader == l, onClick = { loader = l }, label = { Text(l.label) })
+            }
+        }
+        if (loader != Loader.VANILLA) {
+            when {
+                mc == null -> Text("Elige primero una versión de Minecraft.", color = cs.onSurfaceVariant)
+                loaderLoading -> Text("Buscando versiones de ${loader.label}…", color = cs.onSurfaceVariant)
+                loaderVersions.isEmpty() ->
+                    Text("No hay versiones de ${loader.label} para Minecraft ${mc?.id}.", color = cs.onSurfaceVariant)
+                else -> Row(
+                    Modifier.horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    loaderVersions.take(15).forEach { lv ->
+                        FilterChip(selected = loaderVer == lv, onClick = { loaderVer = lv }, label = { Text(lv) })
+                    }
+                }
+            }
+        }
+        if (loader == Loader.FORGE || loader == Loader.NEOFORGE) {
+            Text(
+                "De ${loader.label} se descarga el instalador oficial. Se ejecutará cuando exista el runtime de Java (módulo de lanzamiento).",
+                color = cs.onSurfaceVariant, fontSize = 13.sp
+            )
+        }
+
+        RamJvmFields(ram, { ram = it }, jvm, { jvm = it }, maxRam)
+
+        val ready = mc != null && (loader == Loader.VANILLA || loaderVer != null)
+        Button(
+            onClick = {
+                val v = mc
+                if (v != null) {
+                    val profile = Profile(
+                        id = UUID.randomUUID().toString(),
+                        name = name.ifBlank { "${v.id} ${loader.label}" },
+                        mcVersion = v.id,
+                        loader = loader,
+                        loaderVersion = if (loader == Loader.VANILLA) null else loaderVer,
+                        ramMb = ram.toInt(),
+                        jvmArgs = jvm.trim()
+                    )
+                    ProfileStore.add(profile)
+                    Installer.install(profile)
+                    onClose()
+                }
+            },
+            enabled = ready,
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("Crear e instalar") }
+    }
 }
