@@ -159,7 +159,7 @@ private fun SectionContent(s: Section, go: (Section) -> Unit) {
         Section.THEMES -> ThemesScreen()
         Section.DOWNLOADS -> DownloadsScreen()
         Section.SETTINGS -> SettingsScreen()
-        Section.VERSIONS -> PendingScreen(s, 2, "Instalar Vanilla, Fabric, Forge, NeoForge y Quilt, con RAM y JVM por perfil.")
+        Section.VERSIONS -> VersionsScreen()
         Section.MODS -> PendingScreen(s, 3, "Buscar y descargar mods de Modrinth filtrados por versión y cargador.")
         Section.MODPACKS -> PendingScreen(s, 4, "Crear, importar, exportar y actualizar modpacks.")
         Section.SHADERS -> PendingScreen(s, 5, "Shaders, texturas, resource packs y data packs.")
