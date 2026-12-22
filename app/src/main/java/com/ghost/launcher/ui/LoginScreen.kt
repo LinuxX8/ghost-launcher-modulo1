@@ -119,7 +119,7 @@ fun LoginScreen() {
                         working = true
                         job = scope.launch {
                             try {
-                                Settings.setMsClientId(clientId)
+                                Settings.updateMsClientId(clientId)
                                 val c = MsAuth.startDeviceCode()
                                 code = c
                                 val tokens = MsAuth.pollForToken(c)

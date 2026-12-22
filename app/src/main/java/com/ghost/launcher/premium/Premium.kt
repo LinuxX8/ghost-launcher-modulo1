@@ -53,7 +53,7 @@ object Premium {
     val effectiveBg: String get() = if (active) bgEffect else "none"
     val badgeText: String? get() = if (active) badges.firstOrNull { it.id == badge && it.id != "none" }?.name else null
 
-    fun setActive(v: Boolean) { active = v; prefs.edit().putBoolean("active", v).apply() }
+    fun updateActive(v: Boolean) { active = v; prefs.edit().putBoolean("active", v).apply() }
     fun chooseFrame(c: Cosmetic) { if (canUse(c)) { frame = c.id; prefs.edit().putString("frame", c.id).apply() } }
     fun chooseBadge(c: Cosmetic) { if (canUse(c)) { badge = c.id; prefs.edit().putString("badge", c.id).apply() } }
     fun chooseBg(c: Cosmetic) { if (canUse(c)) { bgEffect = c.id; prefs.edit().putString("bg", c.id).apply() } }

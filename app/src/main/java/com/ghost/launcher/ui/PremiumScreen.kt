@@ -77,7 +77,7 @@ fun PremiumScreen() {
             }
             if (Settings.devMode) {
                 Spacer(Modifier.height(8.dp))
-                Button(onClick = { Premium.setActive(!Premium.active) }) {
+                Button(onClick = { Premium.updateActive(!Premium.active) }) {
                     Text(if (Premium.active) "Desactivar Premium (modo desarrollador)" else "Activar Premium local (modo desarrollador)")
                 }
             }

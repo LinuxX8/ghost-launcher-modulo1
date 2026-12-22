@@ -106,7 +106,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
                     Text("Reducir efectos")
                     Text("Fondo y animaciones quietos; ideal para equipos de gama baja", color = cs.onSurfaceVariant, fontSize = 12.sp)
                 }
-                Switch(Settings.reduceEffects, { Settings.setReduceEffects(it) })
+                Switch(Settings.reduceEffects, { Settings.updateReduceEffects(it) })
             }
             Spacer(Modifier.height(8.dp))
             Text("Perfil de rendimiento del juego", color = cs.onSurfaceVariant, fontSize = 12.sp)
@@ -166,7 +166,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
                 jvm, { jvm = it }, label = { Text("Argumentos JVM para perfiles nuevos") },
                 modifier = Modifier.fillMaxWidth()
             )
-            OutlinedButton(onClick = { Settings.setDefaultJvm(jvm.trim()) }, modifier = Modifier.padding(top = 6.dp)) { Text("Guardar") }
+            OutlinedButton(onClick = { Settings.updateDefaultJvm(jvm.trim()) }, modifier = Modifier.padding(top = 6.dp)) { Text("Guardar") }
             Text("Cada perfil puede tener los suyos en Versiones → Editar.", fontSize = 12.sp, color = cs.onSurfaceVariant)
         }
 
@@ -179,7 +179,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
             )
             OutlinedTextField(clientId, { clientId = it }, label = { Text("Client ID") }, singleLine = true, modifier = Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
-                OutlinedButton(onClick = { Settings.setMsClientId(clientId) }) { Text("Guardar") }
+                OutlinedButton(onClick = { Settings.updateMsClientId(clientId) }) { Text("Guardar") }
                 OutlinedButton(onClick = { onGo(Section.PROFILE) }) { Text("Ir a Perfil") }
             }
         }
@@ -274,7 +274,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
             if (updateMsg.isNotEmpty()) Text(updateMsg, Modifier.padding(top = 6.dp), fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 Button(onClick = {
-                    Settings.setUpdateRepo(repo)
+                    Settings.updateUpdateRepo(repo)
                     checking = true
                     scope.launch {
                         updateMsg = Updater.check(ver)
@@ -296,12 +296,12 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
                 "Versión $ver. Launcher de Minecraft Java para Android.",
                 color = cs.onSurfaceVariant, modifier = Modifier.clickable {
                     taps++
-                    if (taps >= 7 && !Settings.devMode) Settings.setDevMode(true)
+                    if (taps >= 7 && !Settings.devMode) Settings.updateDevMode(true)
                 }
             )
             if (Settings.devMode) {
                 Text("Modo desarrollador activo", color = cs.primary, fontSize = 12.sp)
-                TextButton(onClick = { Settings.setDevMode(false); taps = 0 }) { Text("Desactivar") }
+                TextButton(onClick = { Settings.updateDevMode(false); taps = 0 }) { Text("Desactivar") }
             }
         }
         Spacer(Modifier.height(16.dp))

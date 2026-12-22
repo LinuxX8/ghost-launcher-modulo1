@@ -69,7 +69,7 @@ object Settings {
         devMode = prefs.getBoolean("dev", false)
     }
 
-    fun setReduceEffects(v: Boolean) { reduceEffects = v; prefs.edit().putBoolean("reduce", v).apply() }
+    fun updateReduceEffects(v: Boolean) { reduceEffects = v; prefs.edit().putBoolean("reduce", v).apply() }
     fun setPerf(id: String) {
         val p = perfProfiles.firstOrNull { it.id == id } ?: return
         perfProfile = id
@@ -81,10 +81,10 @@ object Settings {
         resAuto = auto; resW = w; resH = h
         prefs.edit().putBoolean("resAuto", auto).putInt("resW", w).putInt("resH", h).apply()
     }
-    fun setDefaultJvm(v: String) { defaultJvm = v; prefs.edit().putString("jvm", v).apply() }
-    fun setMsClientId(v: String) { msClientId = v.trim(); prefs.edit().putString("msClientId", msClientId).apply() }
-    fun setUpdateRepo(v: String) { updateRepo = v.trim(); prefs.edit().putString("repo", updateRepo).apply() }
-    fun setDevMode(v: Boolean) { devMode = v; prefs.edit().putBoolean("dev", v).apply() }
+    fun updateDefaultJvm(v: String) { defaultJvm = v; prefs.edit().putString("jvm", v).apply() }
+    fun updateMsClientId(v: String) { msClientId = v.trim(); prefs.edit().putString("msClientId", msClientId).apply() }
+    fun updateUpdateRepo(v: String) { updateRepo = v.trim(); prefs.edit().putString("repo", updateRepo).apply() }
+    fun updateDevMode(v: Boolean) { devMode = v; prefs.edit().putBoolean("dev", v).apply() }
 
     val perf: PerfProfile get() = perfProfiles.firstOrNull { it.id == perfProfile } ?: perfProfiles[1]
 }
