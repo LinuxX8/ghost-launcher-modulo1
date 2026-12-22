@@ -58,53 +58,6 @@ import com.ghost.launcher.theme.Palettes
 import com.ghost.launcher.theme.ThemeStore
 import kotlinx.coroutines.launch
 
-// ───────────────────────── Inicio ─────────────────────────
-@Composable
-fun HomeScreen(onGo: (Section) -> Unit) {
-    val ctx = LocalContext.current
-    val cs = MaterialTheme.colorScheme
-    val tasks by Downloads.tasks.collectAsState()
-    val ver = remember { appVersion(ctx) }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        GhostLogo(Modifier.size(96.dp), cs.primary, cs.background)
-        Text("GHOST LAUNCHER", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
-        Text("Versión $ver", color = cs.onSurfaceVariant)
-
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Descargas", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "${tasks.count { it.state == DlState.RUNNING }} en curso · " +
-                    "${tasks.count { it.state == DlState.DONE }} completadas",
-                color = cs.onSurfaceVariant
-            )
-            Spacer(Modifier.height(10.dp))
-            Button({ onGo(Section.DOWNLOADS) }) { Text("Abrir descargas") }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Apariencia", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Tema actual: ${ThemeStore.palette.name}", color = cs.onSurfaceVariant)
-            Spacer(Modifier.height(10.dp))
-            OutlinedButton({ onGo(Section.THEMES) }) { Text("Cambiar tema") }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Estado del proyecto", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Módulo 1 listo: temas, navegación y descargas. " +
-                    "Siguen: versiones, mods, modpacks, shaders y texturas, y login de Microsoft.",
-                color = cs.onSurfaceVariant
-            )
-        }
-    }
-}
-
 // ───────────────────────── Descargas ─────────────────────────
 @Composable
 fun DownloadsScreen() {
@@ -246,58 +199,6 @@ private fun ThemeCard(p: GhostPalette, selected: Boolean, onClick: () -> Unit) {
                 color = p.text, fontWeight = FontWeight.Bold
             )
             if (selected) Text("Activo", color = p.primary, fontWeight = FontWeight.Bold)
-        }
-    }
-}
-
-// ───────────────────────── Ajustes ─────────────────────────
-@Composable
-fun SettingsScreen() {
-    val ctx: Context = LocalContext.current
-    val cs = MaterialTheme.colorScheme
-    val scope = rememberCoroutineScope()
-    val ver = remember { appVersion(ctx) }
-    var updateMsg by remember { mutableStateOf("") }
-    var checking by remember { mutableStateOf(false) }
-    var size by remember { mutableStateOf(folderSize(Downloads.dir)) }
-
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
-    ) {
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Almacenamiento", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Carpeta: ${Downloads.dir.absolutePath}", color = cs.onSurfaceVariant, fontSize = 12.sp)
-            Text("Espacio usado: ${fmtBytes(size)}", color = cs.onSurfaceVariant)
-            Spacer(Modifier.height(8.dp))
-            OutlinedButton({ size = folderSize(Downloads.dir) }) { Text("Recalcular") }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Actualizaciones", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text("Versión instalada: $ver", color = cs.onSurfaceVariant)
-            if (updateMsg.isNotEmpty()) Text(updateMsg, Modifier.padding(top = 6.dp))
-            Spacer(Modifier.height(8.dp))
-            Button(
-                {
-                    checking = true
-                    scope.launch {
-                        updateMsg = Updater.check(ver)
-                        checking = false
-                    }
-                },
-                enabled = !checking
-            ) { Text(if (checking) "Buscando…" else "Buscar actualizaciones") }
-        }
-        GlassCard(Modifier.fillMaxWidth()) {
-            Text("Acerca de Ghost Launcher", fontWeight = FontWeight.Bold)
-            Spacer(Modifier.height(4.dp))
-            Text(
-                "Launcher de Minecraft Java para Android, en desarrollo por módulos.\n" +
-                    "Versión $ver · Módulo 1: temas, navegación y descargas.",
-                color = cs.onSurfaceVariant
-            )
         }
     }
 }

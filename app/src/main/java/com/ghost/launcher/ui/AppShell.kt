@@ -48,6 +48,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import com.ghost.launcher.premium.Premium
+import com.ghost.launcher.skin.SkinStore
 import kotlinx.coroutines.launch
 
 enum class Section(val title: String, val emoji: String) {
@@ -57,7 +61,9 @@ enum class Section(val title: String, val emoji: String) {
     MODPACKS("Modpacks", "📦"),
     SHADERS("Shaders", "🌅"),
     TEXTURES("Texturas", "🎨"),
+    SKINS("Skins", "🧍"),
     THEMES("Temas", "✨"),
+    PREMIUM("Ghost Premium", "💎"),
     SETTINGS("Ajustes", "⚙️"),
     PROFILE("Perfil", "👤"),
     DOWNLOADS("Descargas", "⬇️")
@@ -90,6 +96,13 @@ fun AppShell() {
                                 }
                             }
                         },
+                        actions = {
+                            Box(Modifier.padding(end = 12.dp).pressable { select(Section.PROFILE) }) {
+                                AvatarFrame(Premium.effectiveFrame, 42.dp) {
+                                    SkinHead(SkinStore.bitmap(SkinStore.current()), Modifier.fillMaxSize())
+                                }
+                            }
+                        },
                         colors = TopAppBarDefaults.topAppBarColors(
                             containerColor = Color.Transparent,
                             titleContentColor = cs.onBackground,
@@ -102,8 +115,12 @@ fun AppShell() {
                     AnimatedContent(
                         targetState = section,
                         transitionSpec = {
-                            (fadeIn(tween(250)) + slideInHorizontally(tween(250)) { it / 12 }) togetherWith
-                                fadeOut(tween(120))
+                            if (com.ghost.launcher.core.Settings.fx) {
+                                (fadeIn(tween(320)) + slideInHorizontally(tween(320)) { it / 10 } + scaleIn(tween(320), initialScale = 0.96f)) togetherWith
+                                    (fadeOut(tween(140)) + scaleOut(tween(140), targetScale = 1.02f))
+                            } else {
+                                fadeIn(tween(0)) togetherWith fadeOut(tween(0))
+                            }
                         },
                         label = "section"
                     ) { s -> SectionContent(s, select) }
@@ -137,7 +154,10 @@ private fun DrawerItems(current: Section, onSelect: (Section) -> Unit) {
             horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             GhostLogo(Modifier.size(36.dp), cs.primary, cs.surface)
-            Text("GHOST", fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp, fontSize = 18.sp)
+            Column {
+                Text("GHOST", fontWeight = FontWeight.ExtraBold, letterSpacing = 4.sp, fontSize = 18.sp)
+                Text(currentPlayer().name, color = cs.onSurfaceVariant, fontSize = 12.sp)
+            }
         }
         Spacer(Modifier.height(8.dp))
         Section.values().forEach { s ->
@@ -158,12 +178,14 @@ private fun SectionContent(s: Section, go: (Section) -> Unit) {
         Section.HOME -> HomeScreen(go)
         Section.THEMES -> ThemesScreen()
         Section.DOWNLOADS -> DownloadsScreen()
-        Section.SETTINGS -> SettingsScreen()
+        Section.SETTINGS -> SettingsScreen(go)
         Section.VERSIONS -> VersionsScreen()
-        Section.MODS -> PendingScreen(s, 3, "Buscar y descargar mods de Modrinth filtrados por versión y cargador.")
-        Section.MODPACKS -> PendingScreen(s, 4, "Crear, importar, exportar y actualizar modpacks.")
-        Section.SHADERS -> PendingScreen(s, 5, "Shaders, texturas, resource packs y data packs.")
-        Section.TEXTURES -> PendingScreen(s, 5, "Shaders, texturas, resource packs y data packs.")
-        Section.PROFILE -> PendingScreen(s, 6, "Inicio de sesión con Microsoft, skin, UUID e historial de versiones.")
+        Section.MODS -> ModrinthScreen(listOf("mod" to "Mods"))
+        Section.MODPACKS -> ModrinthScreen(listOf("modpack" to "Modpacks"))
+        Section.SHADERS -> ModrinthScreen(listOf("shader" to "Shaders"))
+        Section.TEXTURES -> ModrinthScreen(listOf("resourcepack" to "Resource packs", "datapack" to "Data packs"))
+        Section.SKINS -> SkinsScreen()
+        Section.PREMIUM -> PremiumScreen()
+        Section.PROFILE -> ProfileScreen(go)
     }
 }

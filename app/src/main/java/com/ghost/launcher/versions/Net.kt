@@ -4,7 +4,11 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import okhttp3.FormBody
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.RequestBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Request
 import java.io.File
 import java.io.IOException
@@ -17,7 +21,7 @@ object Net {
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
 
-    private const val UA = "GhostLauncher/0.2"
+    private const val UA = "GhostLauncher/0.3 (Android; ghost-launcher)"
 
     suspend fun getString(url: String): String = withContext(Dispatchers.IO) {
         val req = Request.Builder().url(url).header("User-Agent", UA).build()
@@ -25,6 +29,38 @@ object Net {
             if (!r.isSuccessful) throw IOException("HTTP ${r.code} en $url")
             r.body?.string() ?: throw IOException("Respuesta vacía de $url")
         }
+    }
+
+    data class Resp(val code: Int, val body: String)
+
+    private suspend fun exec(req: Request): Resp = withContext(Dispatchers.IO) {
+        http.newCall(req).execute().use { r -> Resp(r.code, r.body?.string() ?: "") }
+    }
+
+    /** GET que no lanza error por códigos HTTP: devuelve código y cuerpo. */
+    suspend fun get(url: String, headers: Map<String, String> = emptyMap()): Resp {
+        val b = Request.Builder().url(url).header("User-Agent", UA)
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return exec(b.build())
+    }
+
+    suspend fun postForm(url: String, form: Map<String, String>): Resp {
+        val fb = FormBody.Builder()
+        form.forEach { (k, v) -> fb.add(k, v) }
+        return exec(Request.Builder().url(url).header("User-Agent", UA).post(fb.build()).build())
+    }
+
+    suspend fun postJson(url: String, json: String, headers: Map<String, String> = emptyMap()): Resp {
+        val b = Request.Builder().url(url).header("User-Agent", UA)
+            .post(json.toRequestBody("application/json".toMediaType()))
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return exec(b.build())
+    }
+
+    suspend fun post(url: String, body: RequestBody, headers: Map<String, String> = emptyMap()): Resp {
+        val b = Request.Builder().url(url).header("User-Agent", UA).post(body)
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return exec(b.build())
     }
 
     fun sha1Of(f: File): String {

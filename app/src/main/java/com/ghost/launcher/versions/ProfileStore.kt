@@ -2,12 +2,16 @@ package com.ghost.launcher.versions
 
 import android.content.Context
 import android.content.SharedPreferences
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
+import java.util.UUID
 
 /** Perfiles guardados (versión, cargador, RAM y JVM) y carpeta del juego. */
 object ProfileStore {
@@ -18,16 +22,71 @@ object ProfileStore {
     private val _profiles = MutableStateFlow<List<Profile>>(emptyList())
     val profiles: StateFlow<List<Profile>> = _profiles
 
+    /** Perfil elegido para jugar (se muestra en Inicio). */
+    var selectedId by mutableStateOf<String?>(null)
+        private set
+
     fun init(ctx: Context) {
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("profiles", Context.MODE_PRIVATE)
         gameDir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "game").apply { mkdirs() }
         _profiles.value = load()
+        selectedId = prefs.getString("selected", null)
     }
 
+    /** El perfil elegido, o el primero si no hay elección válida. */
+    fun pick(list: List<Profile>, id: String? = selectedId): Profile? =
+        list.firstOrNull { it.id == id } ?: list.firstOrNull()
+
+    fun get(id: String): Profile? = _profiles.value.firstOrNull { it.id == id }
+
+    fun select(id: String) {
+        selectedId = id
+        prefs.edit().putString("selected", id).apply()
+    }
+
+    /** Carpeta propia del perfil: mods, shaders, resource packs, mundos y opciones. */
+    fun instanceDir(id: String): File = File(gameDir, "instances/$id").apply { mkdirs() }
+
     fun add(p: Profile) {
+        instanceDir(p.id)
         _profiles.update { listOf(p) + it }
+        if (selectedId == null || get(selectedId!!) == null) select(p.id)
         save()
+    }
+
+    fun duplicate(id: String): Profile? {
+        val src = get(id) ?: return null
+        val copy = src.copy(id = UUID.randomUUID().toString(), name = src.name + " (copia)")
+        try {
+            val from = File(gameDir, "instances/${src.id}")
+            if (from.exists()) from.copyRecursively(File(gameDir, "instances/${copy.id}"), true)
+        } catch (_: Exception) {
+        }
+        add(copy)
+        return copy
+    }
+
+    fun exportJson(p: Profile): String = JSONObject()
+        .put("ghostProfile", 1).put("name", p.name).put("mc", p.mcVersion)
+        .put("loader", p.loader.name).put("loaderVersion", p.loaderVersion ?: "")
+        .put("ram", p.ramMb).put("jvm", p.jvmArgs).toString(2)
+
+    /** Crea un perfil (sin instalar) a partir de un archivo exportado. */
+    fun importJson(text: String): Profile {
+        val o = JSONObject(text)
+        if (o.optInt("ghostProfile", 0) != 1) throw IllegalArgumentException("No es un perfil de Ghost Launcher")
+        val p = Profile(
+            id = UUID.randomUUID().toString(),
+            name = o.getString("name"),
+            mcVersion = o.getString("mc"),
+            loader = Loader.valueOf(o.getString("loader")),
+            loaderVersion = o.optString("loaderVersion").ifEmpty { null },
+            ramMb = o.optInt("ram", 2048).coerceIn(1024, 16384),
+            jvmArgs = o.optString("jvm", DEFAULT_JVM)
+        )
+        add(p)
+        return p
     }
 
     fun update(id: String, f: (Profile) -> Profile) {

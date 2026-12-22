@@ -3,6 +3,18 @@ package com.ghost.launcher.ui
 import android.app.ActivityManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.runtime.rememberCoroutineScope
+import com.ghost.launcher.modrinth.Mrpack
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.IOException
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -74,13 +86,59 @@ private fun deviceMaxRam(ctx: Context): Int {
     return (((mb * 6 / 10) / 512) * 512).coerceIn(1536, 8192)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun ProfilesScreen(onNew: () -> Unit) {
+    val ctx = LocalContext.current
     val cs = MaterialTheme.colorScheme
+    val scope = rememberCoroutineScope()
     val profiles by ProfileStore.profiles.collectAsState()
     val progress by Installer.progress.collectAsState()
+    val packStatus by Mrpack.status.collectAsState()
     var toDelete by remember { mutableStateOf<Profile?>(null) }
     var editing by remember { mutableStateOf<Profile?>(null) }
+    var exporting by remember { mutableStateOf<Profile?>(null) }
+    var message by remember { mutableStateOf<String?>(null) }
+    val selected = ProfileStore.pick(profiles)
+
+    val exportLauncher = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+        val p = exporting
+        if (uri != null && p != null) {
+            message = try {
+                ctx.contentResolver.openOutputStream(uri)?.use { it.write(ProfileStore.exportJson(p).toByteArray(Charsets.UTF_8)) }
+                "Perfil exportado."
+            } catch (e: Exception) {
+                "No se pudo exportar: ${e.message}"
+            }
+        }
+        exporting = null
+    }
+    val importLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri != null) {
+            scope.launch {
+                try {
+                    val bytes = withContext(Dispatchers.IO) {
+                        ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } ?: throw IOException("No se pudo leer el archivo")
+                    }
+                    if (bytes.size > 4 && bytes[0] == 'P'.code.toByte() && bytes[1] == 'K'.code.toByte()) {
+                        message = "Instalando modpack…"
+                        val f = withContext(Dispatchers.IO) {
+                            File(ProfileStore.gameDir, "cache/import.mrpack").also { it.parentFile?.mkdirs(); it.writeBytes(bytes) }
+                        }
+                        val created = Mrpack.installFile(f)
+                        message = "Modpack importado como \"${created.name}\"."
+                    } else {
+                        val created = ProfileStore.importJson(String(bytes, Charsets.UTF_8))
+                        message = "Perfil \"${created.name}\" importado. Pulsa Instalar."
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    message = "No se pudo importar: ${e.message}"
+                }
+            }
+        }
+    }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -88,18 +146,35 @@ private fun ProfilesScreen(onNew: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Button(onClick = onNew, modifier = Modifier.fillMaxWidth()) { Text("＋ Nuevo perfil") }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onNew, modifier = Modifier.weight(1f)) { Text("＋ Nuevo perfil") }
+                OutlinedButton(onClick = { importLauncher.launch(arrayOf("*/*")) }) { Text("Importar") }
+            }
+        }
+        if (message != null || packStatus != null) {
+            item {
+                GlassCard(Modifier.fillMaxWidth()) {
+                    Text(packStatus ?: message ?: "", fontSize = 13.sp)
+                    if (packStatus != null) LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 6.dp))
+                }
+            }
         }
         if (profiles.isEmpty()) {
             item {
                 Text(
-                    "Aún no tienes perfiles. Crea uno para elegir la versión de Minecraft, el cargador, la RAM y los argumentos de JVM.",
+                    "Aún no tienes perfiles. Crea uno para elegir la versión de Minecraft, el cargador, la RAM y los argumentos de JVM. También puedes importar un perfil exportado o un modpack .mrpack.",
                     color = cs.onSurfaceVariant
                 )
             }
         }
         items(profiles, key = { it.id }) { p ->
-            ProfileCard(p, progress[p.id], onEdit = { editing = p }, onDelete = { toDelete = p })
+            ProfileCard(
+                p, progress[p.id], selected = p.id == selected?.id,
+                onSelect = { ProfileStore.select(p.id) },
+                onEdit = { editing = p }, onDelete = { toDelete = p },
+                onDuplicate = { ProfileStore.duplicate(p.id); message = "Perfil duplicado con sus mods y ajustes." },
+                onExport = { exporting = p; exportLauncher.launch(p.name.replace('/', '_') + ".ghostprofile.json") }
+            )
         }
     }
 
@@ -107,11 +182,12 @@ private fun ProfilesScreen(onNew: () -> Unit) {
         AlertDialog(
             onDismissRequest = { toDelete = null },
             title = { Text("Eliminar perfil") },
-            text = { Text("Se quita \"${p.name}\". Los archivos del juego se conservan por si otro perfil los usa.") },
+            text = { Text("Se elimina \"${p.name}\" con sus mods, mundos y ajustes. Los archivos compartidos del juego (versiones, librerías) se conservan; puedes liberarlos desde Ajustes.") },
             confirmButton = {
                 TextButton(onClick = {
                     Installer.cancel(p.id)
                     ProfileStore.remove(p.id)
+                    scope.launch(Dispatchers.IO) { File(ProfileStore.gameDir, "instances/${p.id}").deleteRecursively() }
                     toDelete = null
                 }) { Text("Eliminar") }
             },
@@ -121,11 +197,18 @@ private fun ProfilesScreen(onNew: () -> Unit) {
     editing?.let { p -> EditDialog(p, onDismiss = { editing = null }) }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun ProfileCard(p: Profile, prog: Installer.Progress?, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun ProfileCard(
+    p: Profile, prog: Installer.Progress?, selected: Boolean,
+    onSelect: () -> Unit, onEdit: () -> Unit, onDelete: () -> Unit, onDuplicate: () -> Unit, onExport: () -> Unit
+) {
     val cs = MaterialTheme.colorScheme
     GlassCard(Modifier.fillMaxWidth()) {
-        Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(p.name, fontWeight = FontWeight.Bold, fontSize = 17.sp, modifier = Modifier.weight(1f))
+            if (selected) Text("★ En uso", color = cs.primary, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        }
         Text(p.summary, color = cs.onSurfaceVariant, fontSize = 13.sp)
         Text("RAM ${p.ramMb} MB", color = cs.onSurfaceVariant, fontSize = 13.sp)
         Spacer(Modifier.height(6.dp))
@@ -144,23 +227,23 @@ private fun ProfileCard(p: Profile, prog: Installer.Progress?, onEdit: () -> Uni
         if (p.state == ProfileState.INSTALLING) {
             Spacer(Modifier.height(6.dp))
             if (prog != null && prog.total > 0) {
-                LinearProgressIndicator(
-                    progress = { prog.done.toFloat() / prog.total },
-                    modifier = Modifier.fillMaxWidth()
-                )
+                LinearProgressIndicator(progress = { prog.done.toFloat() / prog.total }, modifier = Modifier.fillMaxWidth())
             } else {
                 LinearProgressIndicator(Modifier.fillMaxWidth())
             }
         }
         Spacer(Modifier.height(6.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             when (p.state) {
                 ProfileState.PENDING -> Button(onClick = { Installer.install(p) }) { Text("Instalar") }
                 ProfileState.FAILED -> Button(onClick = { Installer.install(p) }) { Text("Reintentar") }
                 ProfileState.INSTALLING -> OutlinedButton(onClick = { Installer.cancel(p.id) }) { Text("Cancelar") }
-                else -> {}
+                else -> OutlinedButton(onClick = { Installer.install(p) }) { Text("Reparar") }
             }
+            if (!selected) OutlinedButton(onClick = onSelect) { Text("Usar") }
             TextButton(onClick = onEdit, enabled = p.state != ProfileState.INSTALLING) { Text("Editar") }
+            TextButton(onClick = onDuplicate) { Text("Duplicar") }
+            TextButton(onClick = onExport) { Text("Exportar") }
             TextButton(onClick = onDelete) { Text("Eliminar") }
         }
     }
@@ -248,7 +331,7 @@ private fun NewProfileScreen(onClose: () -> Unit) {
     var loaderVer by remember { mutableStateOf<String?>(null) }
     val maxRam = remember { deviceMaxRam(ctx) }
     var ram by remember { mutableStateOf(minOf(2048, maxRam).toFloat()) }
-    var jvm by remember { mutableStateOf(DEFAULT_JVM) }
+    var jvm by remember { mutableStateOf(com.ghost.launcher.core.Settings.defaultJvm) }
 
     LaunchedEffect(mc?.id, loader) {
         loaderVersions = emptyList()

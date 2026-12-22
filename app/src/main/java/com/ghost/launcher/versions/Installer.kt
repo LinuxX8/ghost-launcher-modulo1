@@ -30,7 +30,7 @@ object Installer {
     data class Progress(val stage: String, val done: Int = 0, val total: Int = 0)
 
     private data class Item(val dest: File, val url: String, val sha1: String?, val size: Long?)
-    private data class LibFile(val path: String, val url: String, val sha1: String?)
+    internal data class LibFile(val path: String, val url: String, val sha1: String?)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val jobs = ConcurrentHashMap<String, Job>()
@@ -190,7 +190,7 @@ object Installer {
         return ok
     }
 
-    private fun libFile(lib: JSONObject): LibFile? {
+    internal fun libFile(lib: JSONObject): LibFile? {
         if (!allowed(lib)) return null
         val name = lib.optString("name")
         // Las librerías nativas (.so) se resolverán para ARM en el módulo de lanzamiento

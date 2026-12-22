@@ -26,6 +26,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -55,6 +56,14 @@ object Palettes {
 
     val all = listOf(ghost, dark, light, feather, midnight, rgb)
 
+    /** Temas exclusivos de Ghost Premium (solo apariencia). */
+    val premiumThemes = listOf(
+        GhostPalette("aurora", "Aurora", true, Color(0xFF050B14), Color(0xFF0E1A2B), Color(0xFF34D399), Color(0xFFEFFFF8), Color(0xFF86B8A8)),
+        GhostPalette("eclipse", "Eclipse", true, Color(0xFF08040F), Color(0xFF160A24), Color(0xFFD946EF), Color(0xFFFFF1FF), Color(0xFFB08ABF)),
+        GhostPalette("sakura", "Sakura", true, Color(0xFF120810), Color(0xFF22101E), Color(0xFFFB7185), Color(0xFFFFF1F4), Color(0xFFC79AA5)),
+        GhostPalette("goldrush", "Oro negro", true, Color(0xFF0A0804), Color(0xFF1A1408), Color(0xFFF5B301), Color(0xFFFFF8E1), Color(0xFFB8A57A))
+    )
+
     fun custom(hue: Float, dark: Boolean) = GhostPalette(
         id = "custom", name = "Personalizado", dark = dark,
         bg = if (dark) Color.hsv(hue, 0.35f, 0.08f) else Color.hsv(hue, 0.05f, 0.97f),
@@ -83,7 +92,9 @@ object ThemeStore {
 
     val palette: GhostPalette
         get() = if (themeId == "custom") Palettes.custom(customHue, customDark)
-        else Palettes.all.firstOrNull { it.id == themeId } ?: Palettes.ghost
+        else Palettes.all.firstOrNull { it.id == themeId }
+                ?: Palettes.premiumThemes.firstOrNull { it.id == themeId && com.ghost.launcher.premium.Premium.active }
+                ?: Palettes.ghost
 
     fun init(ctx: Context) {
         prefs = ctx.getSharedPreferences("theme", Context.MODE_PRIVATE)
@@ -178,16 +189,28 @@ private fun ThemedContent(base: GhostPalette, primary: Color, content: @Composab
     MaterialTheme(colorScheme = scheme, content = content)
 }
 
-/** Tarjeta con efecto cristal (translúcida con borde de luz) o sólida, según el ajuste. */
+/** Azul eléctrico: color secundario de la identidad visual. */
+val ElectricBlue = Color(0xFF3B82F6)
+
+/** Tarjeta con efecto cristal (translúcida con borde de luz degradado) o sólida, según el ajuste. */
 @Composable
 fun GlassCard(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
     val cs = MaterialTheme.colorScheme
     val glass = ThemeStore.glass
+    val border = if (glass) {
+        BorderStroke(
+            1.dp,
+            Brush.linearGradient(listOf(cs.primary.copy(alpha = 0.55f), ElectricBlue.copy(alpha = 0.22f), cs.primary.copy(alpha = 0.10f)))
+        )
+    } else {
+        BorderStroke(1.dp, cs.outline)
+    }
     Surface(
         modifier = modifier,
-        shape = RoundedCornerShape(18.dp),
-        color = cs.surface.copy(alpha = if (glass) 0.6f else 1f),
-        border = BorderStroke(1.dp, if (glass) Color.White.copy(alpha = 0.12f) else cs.outline)
+        shape = RoundedCornerShape(20.dp),
+        color = cs.surface.copy(alpha = if (glass) 0.58f else 1f),
+        border = border,
+        shadowElevation = if (glass) 8.dp else 2.dp
     ) {
         Column(Modifier.padding(16.dp), content = content)
     }

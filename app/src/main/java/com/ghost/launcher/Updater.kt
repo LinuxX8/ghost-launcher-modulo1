@@ -1,5 +1,6 @@
 package com.ghost.launcher
 
+import com.ghost.launcher.core.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
@@ -8,14 +9,16 @@ import org.json.JSONObject
 
 /** Consulta la última release de tu repositorio de GitHub. */
 object Updater {
-    const val REPO = "LinuxX8/ghost-launcher-modulo1"
-
     private val http = OkHttpClient()
 
     suspend fun check(current: String): String = withContext(Dispatchers.IO) {
+        val repo = Settings.updateRepo
+        if (!repo.contains('/')) {
+            return@withContext "Escribe tu repositorio de GitHub (usuario/repositorio) para buscar actualizaciones."
+        }
         try {
             val req = Request.Builder()
-                .url("https://api.github.com/repos/$REPO/releases/latest")
+                .url("https://api.github.com/repos/$repo/releases/latest")
                 .header("Accept", "application/vnd.github+json")
                 .build()
             http.newCall(req).execute().use { r ->

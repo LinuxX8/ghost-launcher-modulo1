@@ -20,7 +20,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import com.ghost.launcher.theme.GhostTheme
 import com.ghost.launcher.theme.ThemeStore
+import androidx.compose.runtime.LaunchedEffect
+import com.ghost.launcher.auth.AccountStore
+import com.ghost.launcher.skin.SkinStore
+import com.ghost.launcher.ui.AmbientBackground
 import com.ghost.launcher.ui.AppShell
+import com.ghost.launcher.ui.LoginScreen
 import com.ghost.launcher.ui.Splash
 
 class MainActivity : ComponentActivity() {
@@ -41,7 +46,14 @@ private fun Root() {
                 Image(bmp, null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop, alpha = 0.45f)
                 Box(Modifier.fillMaxSize().background(cs.background.copy(alpha = 0.35f)))
             }
-            if (splash) Splash { splash = false } else AppShell()
+            AmbientBackground()
+            val needLogin = AccountStore.adding || (AccountStore.active == null && !AccountStore.guest)
+            LaunchedEffect(AccountStore.activeUuid) { SkinStore.syncAccount(AccountStore.active) }
+            when {
+                splash -> Splash { splash = false }
+                needLogin -> LoginScreen()
+                else -> AppShell()
+            }
         }
     }
 }
