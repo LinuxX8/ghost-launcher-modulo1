@@ -44,6 +44,13 @@ object Net {
         return exec(b.build())
     }
 
+    /** Petición con cualquier método (PUT, POST…) y cuerpo vacío; devuelve código y cuerpo. */
+    suspend fun send(method: String, url: String, headers: Map<String, String> = emptyMap()): Resp {
+        val b = Request.Builder().url(url).header("User-Agent", UA).method(method, "".toRequestBody(null))
+        headers.forEach { (k, v) -> b.header(k, v) }
+        return exec(b.build())
+    }
+
     suspend fun postForm(url: String, form: Map<String, String>): Resp {
         val fb = FormBody.Builder()
         form.forEach { (k, v) -> fb.add(k, v) }

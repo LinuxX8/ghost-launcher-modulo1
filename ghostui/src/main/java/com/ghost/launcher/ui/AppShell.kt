@@ -62,9 +62,12 @@ enum class Section(val title: String, val emoji: String) {
     MODPACKS("Modpacks", "📦"),
     SHADERS("Shaders", "🌅"),
     TEXTURES("Texturas", "🎨"),
+    SERVERS("Multijugador", "🌐"),
+    CLIENT("Ghost Client", "🧩"),
+    FILES("Archivos", "📁"),
     SKINS("Skins", "🧍"),
     THEMES("Temas", "✨"),
-    PREMIUM("Ghost Premium", "💎"),
+    STORE("Ghost Store", "🛒"),
     SETTINGS("Ajustes", "⚙️"),
     PROFILE("Perfil", "👤"),
     DOWNLOADS("Descargas", "⬇️")
@@ -185,8 +188,11 @@ private fun SectionContent(s: Section, go: (Section) -> Unit) {
         Section.MODPACKS -> ModrinthScreen(listOf("modpack" to "Modpacks"))
         Section.SHADERS -> ModrinthScreen(listOf("shader" to "Shaders"))
         Section.TEXTURES -> ModrinthScreen(listOf("resourcepack" to "Resource packs", "datapack" to "Data packs"))
+        Section.SERVERS -> MultiplayerScreen()
+        Section.CLIENT -> ClientScreen()
+        Section.FILES -> FilesScreen()
         Section.SKINS -> SkinsScreen()
-        Section.PREMIUM -> PremiumScreen()
+        Section.STORE -> StoreScreen()
         Section.PROFILE -> ProfileScreen(go)
     }
 }

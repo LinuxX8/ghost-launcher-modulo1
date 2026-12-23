@@ -107,6 +107,7 @@ fun ModrinthScreen(types: List<Pair<String, String>>) {
     var updates by remember { mutableStateOf<List<InstanceContent.Update>?>(null) }
 
     suspend fun load(reset: Boolean) {
+        com.ghost.launcher.store.Missions.emit("modrinth_search")
         loading = true
         error = null
         try {

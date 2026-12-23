@@ -60,7 +60,7 @@ interface GhostEngine {
     fun launch(
         profileKey: String, profileName: String, versionId: String, jvmArgs: String, ramMb: Int,
         instanceDir: File, accountName: String, accountUuid: String, mcToken: String,
-        refreshToken: String, expiresAtMs: Long
+        refreshToken: String, expiresAtMs: Long, isLocal: Boolean
     ): String?
     /** Muestra las pantallas clásicas del motor (renderizador, controles…). */
     fun openClassic()
@@ -73,7 +73,7 @@ object NoEngine : GhostEngine {
     override fun launch(
         profileKey: String, profileName: String, versionId: String, jvmArgs: String, ramMb: Int,
         instanceDir: File, accountName: String, accountUuid: String, mcToken: String,
-        refreshToken: String, expiresAtMs: Long
+        refreshToken: String, expiresAtMs: Long, isLocal: Boolean
     ): String? = "No hay motor de ejecución en esta versión."
     override fun openClassic() {}
 }
@@ -104,6 +104,11 @@ object GhostUi {
         ProfileStore.init(ctx, eng.gameDir())
         RecentActivity.init(ctx)
         Premium.init(ctx)
+        com.ghost.launcher.store.Wallet.init(ctx)
+        com.ghost.launcher.servers.ServerStore.init(ctx)
+        com.ghost.launcher.client.GhostClient.init(ctx)
+        com.ghost.launcher.spotify.Spotify.init(ctx)
+        com.ghost.launcher.store.Missions.init(ctx)
         AccountStore.init(ctx)
         SkinStore.init(ctx)
         eng.setProgressListener { text, percent ->
@@ -144,6 +149,7 @@ fun GhostRoot() {
             }
             AmbientBackground()
             val needLogin = AccountStore.adding || (AccountStore.active == null && !AccountStore.guest)
+            LaunchedEffect(Unit) { com.ghost.launcher.store.Missions.emit("app_open") }
             LaunchedEffect(AccountStore.activeUuid) { SkinStore.syncAccount(AccountStore.active) }
             when {
                 splash -> Splash { splash = false }

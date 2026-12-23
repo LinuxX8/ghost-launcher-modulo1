@@ -15,6 +15,7 @@ El flujo de compilación descarga **Amethyst-Android** en una versión fija y le
 Jetpack Compose y AndroidX (Apache-2.0), OkHttp (Apache-2.0), Coil (Apache-2.0), Kotlin (Apache-2.0).
 
 ## Servicios externos
+Spotify (API oficial; sujeto a sus términos y a que los controles requieren Premium).
 Modrinth (API pública; los mods y modpacks tienen sus propias licencias), Mojang/Microsoft (versiones de Minecraft;
 Minecraft es propiedad de Mojang/Microsoft y **no** se incluye en la app). Ghost Launcher no está afiliado a Mojang,
 Microsoft, Modrinth ni Amethyst.

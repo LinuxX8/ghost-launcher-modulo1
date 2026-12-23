@@ -41,7 +41,7 @@ data class Player(val name: String, val uuid: String, val microsoft: Boolean)
 
 fun currentPlayer(): Player {
     val a = AccountStore.active
-    return if (a != null) Player(a.name, a.dashedUuid, true)
+    return if (a != null) Player(a.name, a.dashedUuid, !a.local)
     else Player("Invitado", AccountStore.offlineUuid("Invitado"), false)
 }
 
@@ -50,6 +50,7 @@ fun ProfileScreen(onGo: (Section) -> Unit) {
     val cs = MaterialTheme.colorScheme
     val scope = rememberCoroutineScope()
     val player = currentPlayer()
+    var showLocal by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
     val entry = SkinStore.current()
     val bmp = SkinStore.bitmap(entry)
 
@@ -63,8 +64,9 @@ fun ProfileScreen(onGo: (Section) -> Unit) {
                 Column(Modifier.padding(start = 16.dp)) {
                     Text(player.name, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                     Premium.badgeText?.let { Text(it, color = cs.primary, fontWeight = FontWeight.Bold) }
+                    Premium.titleText?.let { Text(it, color = cs.onSurfaceVariant, fontSize = 13.sp) }
                     Text(
-                        if (player.microsoft) "Cuenta Microsoft" else "Invitado · sin sesión",
+                        if (player.microsoft) "Cuenta Microsoft" else if (AccountStore.active?.local == true) "Perfil local · sin sesión" else "Invitado · sin sesión",
                         color = cs.onSurfaceVariant, fontSize = 13.sp
                     )
                 }
@@ -74,7 +76,7 @@ fun ProfileScreen(onGo: (Section) -> Unit) {
             Text(player.uuid, fontFamily = FontFamily.Monospace, fontSize = 13.sp)
             if (!player.microsoft) {
                 Text(
-                    "Este UUID es el de modo sin conexión: no es de una cuenta de Minecraft.",
+                    "Este UUID es el de modo sin conexión: no pertenece a una cuenta de Minecraft.",
                     color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)
                 )
             }
@@ -100,7 +102,10 @@ fun ProfileScreen(onGo: (Section) -> Unit) {
                 Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(a.name, fontWeight = FontWeight.Bold)
-                        Text(if (isActive) "Activa" else "Guardada", color = cs.onSurfaceVariant, fontSize = 12.sp)
+                        Text(
+                            (if (a.local) "Perfil local" else "Microsoft") + " · " + (if (isActive) "activo" else "guardado"),
+                            color = cs.onSurfaceVariant, fontSize = 12.sp
+                        )
                     }
                     if (!isActive) {
                         TextButton(onClick = {
@@ -113,24 +118,61 @@ fun ProfileScreen(onGo: (Section) -> Unit) {
                         AccountStore.remove(a.uuid)
                         scope.launch { SkinStore.syncAccount(AccountStore.active) }
                         RecentActivity.add("Sesión cerrada: ${a.name}")
-                    }) { Text("Cerrar sesión") }
+                    }) { Text(if (a.local) "Quitar" else "Cerrar sesión") }
                 }
             }
             Spacer(Modifier.height(8.dp))
             Button(onClick = { AccountStore.adding = true }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (AccountStore.accounts.isEmpty()) "Iniciar sesión con Microsoft" else "Añadir otra cuenta")
+                Text(if (AccountStore.accounts.isEmpty()) "Iniciar sesión con Microsoft" else "Añadir cuenta Microsoft")
             }
+            OutlinedButton(onClick = { showLocal = true }, modifier = Modifier.fillMaxWidth()) { Text("Crear perfil local (sin Microsoft)") }
         }
 
         GlassCard(Modifier.fillMaxWidth().enter(3)) {
-            Text(if (Premium.active) "💎 Ghost Premium activo" else "Ghost Free", fontWeight = FontWeight.Bold)
+            Text("🪙 ${com.ghost.launcher.store.Wallet.coins} Ghost Coins", fontWeight = FontWeight.Bold)
             Text(
-                "Premium solo añade apariencia: temas, marcos, insignias y efectos. Todo lo esencial es gratis.",
+                "Todo Ghost es gratis. Las monedas se ganan con misiones y la recompensa diaria y se canjean por cosméticos del launcher.",
                 color = cs.onSurfaceVariant, fontSize = 13.sp
             )
             Spacer(Modifier.height(8.dp))
-            OutlinedButton(onClick = { onGo(Section.PREMIUM) }) { Text("Ver Ghost Premium") }
+            OutlinedButton(onClick = { onGo(Section.STORE) }) { Text("Abrir Ghost Store") }
         }
     }
+    if (showLocal) LocalProfileDialog { showLocal = false }
 }
 
+/** Explicación y creación de un perfil local. */
+@Composable
+fun LocalProfileDialog(onDismiss: () -> Unit) {
+    var name by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf("") }
+    var error by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf<String?>(null) }
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Perfil local") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    "Un perfil local NO es una cuenta de Microsoft: no hay sesión ni token. Sirve para modo un jugador y para servidores que admiten modo sin conexión. No puede entrar a servidores con autenticación oficial, no tiene skin sincronizada y no verifica que tengas Minecraft. El juego es un producto de pago de Mojang.",
+                    fontSize = 13.sp
+                )
+                Text("Elige un nombre propio; no uses el nombre de otra persona.", fontSize = 12.sp)
+                androidx.compose.material3.OutlinedTextField(
+                    name, { name = it; error = null }, label = { Text("Nombre (3 a 16)") }, singleLine = true,
+                    modifier = Modifier.fillMaxWidth(), isError = error != null,
+                    supportingText = { if (error != null) Text(error!!) }
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                val e = AccountStore.addLocal(name)
+                if (e == null) {
+                    AccountStore.localAck = true
+                    RecentActivity.add("Perfil local creado: ${name.trim()}")
+                    onDismiss()
+                } else error = e
+            }) { Text("Crear") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
+}

@@ -127,6 +127,7 @@ fun LoginScreen() {
                                 AccountStore.upsert(acc)
                                 SkinStore.syncAccount(acc)
                                 RecentActivity.add("Sesión iniciada: ${acc.name}")
+                                com.ghost.launcher.store.Missions.emit("ms_login")
                             } catch (e: CancellationException) {
                                 throw e
                             } catch (e: Exception) {
@@ -172,6 +173,13 @@ fun LoginScreen() {
         }
 
         Spacer(Modifier.height(14.dp))
+        var showLocal by remember { mutableStateOf(false) }
+        OutlinedButton(
+            onClick = { showLocal = true },
+            modifier = Modifier.widthIn(max = 460.dp).fillMaxWidth().enter(3)
+        ) { Text("Crear perfil local (sin Microsoft)") }
+        if (showLocal) LocalProfileDialog { showLocal = false }
+        Spacer(Modifier.height(8.dp))
         OutlinedButton(
             onClick = {
                 AccountStore.guest = true

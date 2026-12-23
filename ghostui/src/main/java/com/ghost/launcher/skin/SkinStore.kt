@@ -86,7 +86,7 @@ object SkinStore {
         revision++
     }
 
-    fun canUse(e: SkinEntry) = !e.premium || Premium.active
+    fun canUse(e: SkinEntry) = !e.premium || Premium.owns("skin:${e.id}")
 
     fun select(e: SkinEntry): Boolean {
         if (!canUse(e)) return false
@@ -138,6 +138,7 @@ object SkinStore {
         custom = listOf(e) + custom
         saveCustom()
         GLog.i("Skins", "Skin importada: ${e.name}")
+        com.ghost.launcher.store.Missions.emit("skin_imported")
         Result.success(e)
     } catch (ex: Exception) {
         Result.failure(ex)
@@ -162,7 +163,7 @@ object SkinStore {
     /** Descarga la skin de la cuenta Microsoft activa (o la quita si no hay sesión). */
     suspend fun syncAccount(a: Account?) {
         val f = File(dir, "account.png")
-        if (a == null || a.skinUrl == null) {
+        if (a == null || a.local || a.skinUrl == null) {
             f.delete()
             accountSkin = null
             if (currentId == "account") currentId = "ghost"

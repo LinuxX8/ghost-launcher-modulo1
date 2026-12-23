@@ -86,10 +86,10 @@ public class GhostEngineBridge implements GhostEngine {
     public String launch(final String profileKey, final String profileName, final String versionId,
                          final String jvmArgs, final int ramMb, final File instanceDir,
                          final String accountName, final String accountUuid, final String mcToken,
-                         final String refreshToken, final long expiresAtMs) {
+                         final String refreshToken, final long expiresAtMs, final boolean isLocal) {
         if (Looper.myLooper() != Looper.getMainLooper()) {
             mActivity.runOnUiThread(() -> launch(profileKey, profileName, versionId, jvmArgs, ramMb, instanceDir,
-                    accountName, accountUuid, mcToken, refreshToken, expiresAtMs));
+                    accountName, accountUuid, mcToken, refreshToken, expiresAtMs, isLocal));
             return null;
         }
         try {
@@ -97,10 +97,18 @@ public class GhostEngineBridge implements GhostEngine {
             MinecraftAccount acc = new MinecraftAccount();
             acc.username = accountName;
             acc.profileId = accountUuid;
-            acc.accessToken = mcToken;
-            acc.isMicrosoft = true;
-            acc.msaRefreshToken = refreshToken;
-            acc.expiresAt = expiresAtMs;
+            if (isLocal) {
+                // Perfil local: el motor lo reconoce por el marcador "0" (sin sesión); no hay token real.
+                acc.accessToken = "0";
+                acc.isMicrosoft = false;
+                acc.msaRefreshToken = "0";
+                acc.expiresAt = 0;
+            } else {
+                acc.accessToken = mcToken;
+                acc.isMicrosoft = true;
+                acc.msaRefreshToken = refreshToken;
+                acc.expiresAt = expiresAtMs;
+            }
             acc.save();
             PojavProfile.setCurrentProfile(mActivity, accountName);
             mActivity.getGhostAccountSpinner().reloadAccounts(true, 0);

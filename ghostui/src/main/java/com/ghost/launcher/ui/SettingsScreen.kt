@@ -184,6 +184,18 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
             }
         }
 
+        // ── Spotify ──
+        GlassCard(Modifier.fillMaxWidth().enter(4)) {
+            var spId by remember { mutableStateOf(com.ghost.launcher.spotify.Spotify.clientId) }
+            Text("Spotify", fontWeight = FontWeight.Bold)
+            Text(
+                "Crea una app en developer.spotify.com, añade esta Redirect URI exacta y pega su Client ID: ${com.ghost.launcher.spotify.Spotify.REDIRECT}",
+                color = cs.onSurfaceVariant, fontSize = 12.sp
+            )
+            OutlinedTextField(spId, { spId = it }, label = { Text("Client ID de Spotify") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = { com.ghost.launcher.spotify.Spotify.setClientId(spId) }, modifier = Modifier.padding(top = 6.dp)) { Text("Guardar") }
+        }
+
         // ── Archivos y almacenamiento ──
         GlassCard(Modifier.fillMaxWidth().enter(4)) {
             Text("Archivos y almacenamiento", fontWeight = FontWeight.Bold)
@@ -242,7 +254,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
             Text("Temas, colores, fondo propio y cristal.", color = cs.onSurfaceVariant, fontSize = 13.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 OutlinedButton(onClick = { onGo(Section.THEMES) }) { Text("Temas") }
-                OutlinedButton(onClick = { onGo(Section.PREMIUM) }) { Text("Ghost Premium") }
+                OutlinedButton(onClick = { onGo(Section.STORE) }) { Text("Ghost Store") }
             }
         }
 
@@ -307,17 +319,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
         // ── Acerca de ──
         GlassCard(Modifier.fillMaxWidth().enter(8)) {
             Text("Acerca de Ghost Launcher", fontWeight = FontWeight.Bold)
-            Text(
-                "Versión $ver. Launcher de Minecraft Java para Android.",
-                color = cs.onSurfaceVariant, modifier = Modifier.clickable {
-                    taps++
-                    if (taps >= 7 && !Settings.devMode) Settings.updateDevMode(true)
-                }
-            )
-            if (Settings.devMode) {
-                Text("Modo desarrollador activo", color = cs.primary, fontSize = 12.sp)
-                TextButton(onClick = { Settings.updateDevMode(false); taps = 0 }) { Text("Desactivar") }
-            }
+            Text("Versión $ver. Launcher de Minecraft Java para Android, gratis.", color = cs.onSurfaceVariant)
         }
         Spacer(Modifier.height(16.dp))
     }

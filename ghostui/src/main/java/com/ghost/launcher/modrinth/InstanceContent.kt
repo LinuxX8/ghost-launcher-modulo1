@@ -114,6 +114,7 @@ object InstanceContent {
         val notes = mutableListOf<String>()
         installVersion(profile, project.type, project.title, v, false, 0, notes, onStatus)
         RecentActivity.add("Instalado ${project.title} en ${profile.name}")
+        if (project.type == "mod") com.ghost.launcher.store.Missions.emit("mod_installed")
         return notes
     }
 

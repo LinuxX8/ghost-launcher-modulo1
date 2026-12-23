@@ -87,7 +87,7 @@ fun SkinsScreen() {
     @Suppress("UNUSED_VARIABLE") val rev = SkinStore.revision
     val current = SkinStore.current()
     val slim = SkinStore.isSlim(current)
-    val account = AccountStore.active
+    val account = AccountStore.active?.takeIf { !it.local }
 
     var anim by remember { mutableStateOf(SkinAnim.IDLE) }
     var filter by remember { mutableStateOf("all") }
@@ -124,7 +124,7 @@ fun SkinsScreen() {
                 Text(current.name, fontWeight = FontWeight.ExtraBold, fontSize = 18.sp)
                 Text(
                     when (current.kind) {
-                        SkinKind.BUILTIN -> if (current.premium) "Incluida · Premium (solo apariencia)" else "Incluida · gratis"
+                        SkinKind.BUILTIN -> if (current.premium) "Incluida · se canjea en la tienda" else "Incluida · gratis"
                         SkinKind.CUSTOM -> "Tuya · importada del dispositivo"
                         SkinKind.ACCOUNT -> "De tu cuenta de Microsoft"
                     },
@@ -184,7 +184,7 @@ fun SkinsScreen() {
         }
         item(span = { GridItemSpan(maxLineSpan) }) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                listOf("all" to "Todas", "fav" to "Favoritas", "free" to "Gratis", "premium" to "Premium", "mine" to "Mías").forEach { (k, l) ->
+                listOf("all" to "Todas", "fav" to "Favoritas", "free" to "Gratis", "premium" to "Tienda", "mine" to "Mías").forEach { (k, l) ->
                     FilterChip(filter == k, { filter = k }, { Text(l) })
                 }
             }
@@ -194,7 +194,7 @@ fun SkinsScreen() {
         }
         items(list, key = { it.id }) { e ->
             SkinCard(e, selected = e.id == current.id) {
-                if (!SkinStore.select(e)) message = "${e.name} es una skin Premium (solo apariencia). Mira Ghost Premium."
+                if (!SkinStore.select(e)) message = "${e.name} se canjea en Ghost Store con Ghost Coins (gratis de ganar)."
                 else message = null
             }
         }
@@ -231,7 +231,7 @@ fun SkinsScreen() {
 @Composable
 private fun SkinCard(e: SkinEntry, selected: Boolean, onClick: () -> Unit) {
     val cs = MaterialTheme.colorScheme
-    val locked = e.premium && !Premium.active
+    val locked = e.premium && !Premium.owns("skin:${e.id}")
     Surface(
         Modifier.fillMaxWidth().clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
@@ -244,7 +244,7 @@ private fun SkinCard(e: SkinEntry, selected: Boolean, onClick: () -> Unit) {
             Text(e.name, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1)
             val tag = buildString {
                 if (e.id in SkinStore.favorites) append("♥ ")
-                if (e.premium) append(if (locked) "🔒 Premium" else "💎 Premium")
+                if (e.premium) append(if (locked) "🔒 Tienda" else "✔ Tienda")
                 else if (e.kind == SkinKind.BUILTIN) append("Gratis")
                 else append("Mía")
             }

@@ -93,7 +93,7 @@ object ThemeStore {
     val palette: GhostPalette
         get() = if (themeId == "custom") Palettes.custom(customHue, customDark)
         else Palettes.all.firstOrNull { it.id == themeId }
-                ?: Palettes.premiumThemes.firstOrNull { it.id == themeId && com.ghost.launcher.premium.Premium.active }
+                ?: Palettes.premiumThemes.firstOrNull { it.id == themeId && com.ghost.launcher.premium.Premium.owns("theme:${it.id}") }
                 ?: Palettes.ghost
 
     fun init(ctx: Context) {
@@ -107,6 +107,7 @@ object ThemeStore {
     }
 
     fun setTheme(id: String) {
+        com.ghost.launcher.store.Missions.emit("theme_changed")
         themeId = id
         prefs.edit().putString("id", id).apply()
     }

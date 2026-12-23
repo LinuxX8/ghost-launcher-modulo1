@@ -125,6 +125,7 @@ fun HomeScreen(onGo: (Section) -> Unit) {
     var step by remember { mutableStateOf("") }
     var result by remember { mutableStateOf<LaunchResult?>(null) }
     var notice by remember { mutableStateOf<String?>(null) }
+    var localWarn by remember { mutableStateOf(false) }
 
     var news by remember { mutableStateOf<List<NewsItem>?>(null) }
     var newsError by remember { mutableStateOf(false) }
@@ -170,7 +171,8 @@ fun HomeScreen(onGo: (Section) -> Unit) {
         val eng = GhostUi.engine
         when {
             profile == null -> notice = "Crea un perfil en Versiones para poder jugar."
-            acc == null -> notice = "Para jugar necesitas iniciar sesión con una cuenta de Microsoft que tenga Minecraft Java."
+            acc == null -> notice = "Para jugar inicia sesión con Microsoft o crea un perfil local en Perfil."
+            acc.local && !AccountStore.localAck -> localWarn = true
             eng.isAvailable() -> scope.launch {
                 launching = true
                 step = "Verificando cuenta…"
@@ -184,9 +186,9 @@ fun HomeScreen(onGo: (Section) -> Unit) {
                         val err = eng.launch(
                             profile.id, profile.name, profile.launchId, profile.jvmArgs, profile.ramMb,
                             ProfileStore.instanceDir(profile.id), fresh.name, fresh.uuid, fresh.mcToken,
-                            fresh.refreshToken, fresh.mcExpiry
+                            fresh.refreshToken, fresh.mcExpiry, fresh.local
                         )
-                        if (err != null) notice = err
+                        if (err != null) notice = err else com.ghost.launcher.store.Missions.emit("play_started")
                     }
                 } catch (e: CancellationException) {
                     throw e
@@ -218,6 +220,7 @@ fun HomeScreen(onGo: (Section) -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Text(player.name, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
                 Premium.badgeText?.let { Text(it, color = cs.primary, fontWeight = FontWeight.Bold) }
+                Premium.titleText?.let { Text(it, color = cs.onSurfaceVariant, fontSize = 13.sp) }
                 Text("Skin: ${skin.name}", color = cs.onSurfaceVariant, fontSize = 13.sp)
                 Text(
                     if (profile != null) "${profile.name} · ${profile.summary}" else "Sin versión seleccionada",
@@ -308,6 +311,7 @@ fun HomeScreen(onGo: (Section) -> Unit) {
         }
         ProjectStrip("Mods recomendados", mods, i++) { onGo(Section.MODS) }
         ProjectStrip("Modpacks destacados", packs, i++) { onGo(Section.MODPACKS) }
+        SpotifyWidget(i++)
         GlassCard(Modifier.fillMaxWidth().enter(i++)) {
             Text("Actividad reciente", fontWeight = FontWeight.Bold)
             if (RecentActivity.entries.isEmpty()) Text("Aún no hay actividad.", color = cs.onSurfaceVariant, fontSize = 13.sp)
@@ -325,6 +329,9 @@ fun HomeScreen(onGo: (Section) -> Unit) {
                 OutlinedButton(onClick = { onGo(Section.VERSIONS) }) { Text("Versiones") }
                 OutlinedButton(onClick = { onGo(Section.SKINS) }) { Text("Skins") }
                 OutlinedButton(onClick = { onGo(Section.MODS) }) { Text("Mods") }
+                OutlinedButton(onClick = { onGo(Section.SERVERS) }) { Text("Multijugador") }
+                OutlinedButton(onClick = { onGo(Section.CLIENT) }) { Text("Ghost Client") }
+                OutlinedButton(onClick = { onGo(Section.STORE) }) { Text("Store") }
                 OutlinedButton(onClick = { onGo(Section.THEMES) }) { Text("Temas") }
                 OutlinedButton(onClick = { onGo(Section.SETTINGS) }) { Text("Ajustes") }
             }
@@ -346,6 +353,21 @@ fun HomeScreen(onGo: (Section) -> Unit) {
                 cards()
             }
         }
+    }
+
+    if (localWarn) {
+        AlertDialog(
+            onDismissRequest = { localWarn = false },
+            title = { Text("Perfil local") },
+            text = {
+                Text(
+                    "Estás jugando con un perfil local, no con una cuenta de Microsoft. Funciona en modo un jugador y en servidores que admiten modo sin conexión; no entra a servidores con autenticación oficial. Minecraft Java es un producto de pago de Mojang.",
+                    fontSize = 13.sp
+                )
+            },
+            confirmButton = { TextButton(onClick = { AccountStore.localAck = true; localWarn = false; play() }) { Text("Entendido, jugar") } },
+            dismissButton = { TextButton(onClick = { localWarn = false }) { Text("Cancelar") } }
+        )
     }
 
     result?.let { r ->

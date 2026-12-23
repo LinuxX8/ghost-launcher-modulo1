@@ -55,6 +55,7 @@ object Launcher {
                 }
                 onStep("Verificando cuenta…")
                 val acc = MsAuth.ensureFresh(account)
+                val token = if (acc.local) "0" else acc.mcToken
 
                 onStep("Leyendo archivos de la versión…")
                 val root = ProfileStore.gameDir
@@ -90,8 +91,8 @@ object Launcher {
                 val vars = mapOf(
                     "auth_player_name" to acc.name, "version_name" to launchId,
                     "game_directory" to instance.absolutePath, "assets_root" to File(root, "assets").absolutePath,
-                    "assets_index_name" to assetsIndex, "auth_uuid" to acc.uuid, "auth_access_token" to acc.mcToken,
-                    "clientid" to "", "auth_xuid" to "", "user_type" to "msa",
+                    "assets_index_name" to assetsIndex, "auth_uuid" to acc.uuid, "auth_access_token" to token,
+                    "clientid" to "", "auth_xuid" to "", "user_type" to (if (acc.local) "legacy" else "msa"),
                     "version_type" to meta.optString("type", "release"),
                     "natives_directory" to natives.absolutePath, "launcher_name" to "GhostLauncher",
                     "launcher_version" to "0.3.0",
@@ -124,7 +125,7 @@ object Launcher {
                 val major = meta.optJSONObject("javaVersion")?.optInt("majorVersion", 8) ?: 8
 
                 val planFile = File(instance, "last-launch.txt")
-                val shown = (listOf("java") + jvm + main + game).joinToString(" ") { if (it == acc.mcToken) "***" else it }
+                val shown = (listOf("java") + jvm + main + game).joinToString(" ") { if (it == token && token != "0") "***" else it }
                 planFile.writeText(shown + "\n")
                 GLog.i("Launch", "Plan listo para ${profile.name}: Java $major, ${classpath.size} archivos en classpath, ${missing.size} faltan")
 

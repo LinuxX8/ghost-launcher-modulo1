@@ -54,6 +54,7 @@ object ProfileStore {
         _profiles.update { listOf(p) + it }
         if (selectedId == null || get(selectedId!!) == null) select(p.id)
         save()
+        com.ghost.launcher.store.Missions.emit("profile_created")
     }
 
     fun duplicate(id: String): Profile? {

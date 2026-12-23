@@ -48,6 +48,7 @@ object Installer {
             try {
                 val end = doInstall(p)
                 ProfileStore.setState(p.id, end, null)
+                com.ghost.launcher.store.Missions.emit("version_installed")
             } catch (e: CancellationException) {
                 ProfileStore.setState(p.id, ProfileState.PENDING, null)
                 throw e

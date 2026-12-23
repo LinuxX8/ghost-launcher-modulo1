@@ -135,6 +135,7 @@ object MsAuth {
 
     /** Devuelve la cuenta con el token de Minecraft vigente, renovándolo si hace falta. */
     suspend fun ensureFresh(a: Account): Account {
+        if (a.local) return a
         if (a.mcExpiry > System.currentTimeMillis() + 120_000L) return a
         val acc = completeLogin(refresh(a.refreshToken))
         AccountStore.upsert(acc)
