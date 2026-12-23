@@ -1,4 +1,4 @@
-name: Build APK
+name: Build Ghost Launcher
 
 on:
   push:
@@ -9,8 +9,14 @@ on:
 permissions:
   contents: write
 
+env:
+  # Versión fija de Amethyst-Android (LGPLv3) sobre la que se monta Ghost.
+  AMETHYST_REPO: AngelAuraMC/Amethyst-Android
+  AMETHYST_COMMIT: 9423d6054115767b56de7ed0b83ed18fc1eba3c2
+
 jobs:
-  build:
+  # 1) Interfaz Ghost: APK independiente (solo interfaz) y biblioteca (.aar) para el motor
+  ui:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -24,22 +30,86 @@ jobs:
         with:
           gradle-version: 8.9
 
-      - name: Compilar APK debug y release
-        run: gradle assembleDebug assembleRelease --stacktrace
+      - name: Compilar interfaz (APK independiente y biblioteca)
+        run: gradle :app:assembleDebug :ghostui:assembleRelease --stacktrace
 
-      - name: Renombrar APK
+      - name: Reunir archivos
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/GhostLauncher-debug.apk
-          cp app/build/outputs/apk/release/app-release.apk dist/GhostLauncher-release.apk
+          cp app/build/outputs/apk/debug/app-debug.apk dist/GhostLauncher-UI-debug.apk
+          cp ghostui/build/outputs/aar/ghostui-release.aar dist/ghostui-release.aar
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GhostUI-APK
+          path: dist/GhostLauncher-UI-debug.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ghostui-aar
+          path: dist/ghostui-release.aar
+
+  # 2) Motor: Amethyst + capa de Ghost = el launcher que ejecuta Minecraft
+  engine:
+    needs: ui
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Código de Ghost
+        uses: actions/checkout@v4
+        with:
+          path: ghost
+
+      - name: Código de Amethyst (versión fija)
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ env.AMETHYST_REPO }}
+          ref: ${{ env.AMETHYST_COMMIT }}
+          path: amethyst
+          submodules: recursive
+          fetch-depth: 0
+
+      - name: Descargar la interfaz Ghost compilada
+        uses: actions/download-artifact@v4
+        with:
+          name: ghostui-aar
+          path: amethyst/app_pojavlauncher/libs
+
+      - name: Aplicar la capa de Ghost
+        run: python3 ghost/engine/apply_overlay.py amethyst ghost/engine
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.6.1"
+          validate-wrappers: false
+
+      - name: Lista de idiomas
+        working-directory: amethyst
+        run: |
+          chmod +x scripts/languagelist_updater.sh
+          ./scripts/languagelist_updater.sh
+
+      - name: Compilar APK debug con motor
+        working-directory: amethyst
+        run: gradle :app_pojavlauncher:assembleDebug --stacktrace
+
+      - name: Reunir archivos
+        run: |
+          mkdir -p dist
+          cp amethyst/app_pojavlauncher/build/outputs/apk/debug/app_pojavlauncher-debug.apk dist/GhostLauncher-debug.apk
+          md5sum dist/GhostLauncher-debug.apk > dist/GhostLauncher-debug.md5
 
       - uses: actions/upload-artifact@v4
         with:
           name: GhostLauncher-APK
-          path: dist/*.apk
+          path: dist/GhostLauncher-debug.*
 
       - name: Publicar release (solo con etiqueta vX.Y.Z)
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/*.apk
+          files: dist/GhostLauncher-debug.*

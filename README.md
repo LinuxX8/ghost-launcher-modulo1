@@ -1,85 +1,66 @@
 # Ghost Launcher (Android)
 
-Launcher de Minecraft Java para Android. Entrega **v0.3.0**: rediseño completo (cristal, bordes de luz, fondo vivo,
-animaciones y modo de efectos reducidos), personaje 3D con skins, inicio de sesión Microsoft, Modrinth integrado,
-perfiles avanzados, ajustes y preparación real del lanzamiento.
+**v0.4.0 — primera integración con un motor real.** Ghost ahora se compila de dos formas:
 
-## Cómo obtener el APK (sin Android Studio)
+| Archivo | Qué es |
+|---|---|
+| `GhostLauncher-debug.apk` | Ghost + motor de Amethyst: **intenta ejecutar Minecraft de verdad** |
+| `GhostLauncher-UI-debug.apk` | Solo la interfaz (para probar diseño; no ejecuta el juego) |
 
-1. Usa el repositorio público `LinuxX8/ghost-launcher-modulo1`.
-2. El proyecto ya incluye todo el contenido necesario, incluida la carpeta oculta `.github`.
-   - Con git: `git init && git add . && git commit -m "v0.3.0" && git branch -M main && git remote add origin <URL> && git push -u origin main`
-3. Entra a **Actions**: el flujo **Build APK** corre solo (5 a 10 minutos).
-4. Baja el artefacto **GhostLauncher-APK** (`GhostLauncher-debug.apk` y `GhostLauncher-release.apk`) e instálalo.
+> Nada de esto se ha compilado ni probado todavía en un teléfono. Es el primer intento: lo esperable es que el flujo de
+> GitHub marque algún error que habrá que corregir. Pásame el error del paso en rojo y lo arreglo.
 
-> Este código se escribió sin poder compilarlo en el equipo donde se generó. Si el flujo falla, copia el error del paso
-> en rojo y se corrige. Lo mismo si algo falla al usarlo: Ajustes → Registros → Compartir.
+## Cómo obtener los APK
 
-## Qué incluye
+1. Usa el repositorio público `LinuxX8/ghost-launcher-modulo1`, que ya contiene todo el contenido de esta carpeta (incluida `.github`).
+2. Pestaña **Actions** → **Build Ghost Launcher** (corre solo al subir; también con *Run workflow*). Tarda 20–40 min el primer
+   intento porque compila el motor (C y Java).
+3. Descarga los artefactos: **GhostLauncher-APK** (con motor) y **GhostUI-APK** (solo interfaz).
 
-**Diseño**: tema oscuro con glassmorphism, bordes luminosos, fondo ambiental animado, transiciones entre secciones,
-entrada escalonada de tarjetas, efecto de rebote al presionar y botón JUGAR animado. En Ajustes → *Reducir efectos*
-se apaga todo el movimiento (se activa solo en equipos de poca memoria). Responsive para teléfono y tablet.
-
-**Personaje 3D** (Inicio, Perfil y Skins): modelo Steve/Alex con capa exterior, giro con el dedo, animación de reposo y de
-caminar. Biblioteca con skins gratis y Premium (decorativas), importar PNG 64×64 desde el dispositivo, favoritas y
-aplicar la skin a tu cuenta Microsoft. Las skins propias son siempre gratis.
-
-**Cuentas**: inicio de sesión oficial Microsoft por código de dispositivo (Xbox Live → XSTS → Minecraft), sesión guardada
-cifrada con el Android Keystore, varias cuentas, cambiar y cerrar sesión, nombre y UUID. También "Explorar sin iniciar
-sesión" (modo invitado: skins, mods, versiones y ajustes; para jugar hace falta una cuenta con Minecraft Java).
-
-**Modrinth** (API oficial): buscar mods, modpacks, shaders, resource packs y data packs; filtrar por versión y cargador del
-perfil; ver imagen, descripción, autor y popularidad; instalar con dependencias obligatorias; detectar incompatibilidades;
-activar/desactivar, quitar y actualizar; modpacks `.mrpack` que crean su propio perfil.
-
-**Versiones**: Vanilla, Fabric, Quilt, Forge y NeoForge; perfiles con RAM y JVM; duplicar, exportar/importar, reparar,
-eliminar; cliente, librerías y recursos con verificación SHA-1.
-
-**Ajustes**: efectos, perfil de rendimiento (render y FPS), resolución, Java/JVM, Client ID de Azure, almacenamiento
-(tamaños, limpiar caché, borrar versiones sin usar), registros (ver, compartir, borrar), actualizador y modo desarrollador.
-
-**Ghost Premium**: solo apariencia (temas, marcos animados, insignias, efectos de fondo, skins decorativas). Nada esencial
-queda bloqueado.
-
-## Configurar el inicio de sesión Microsoft (una sola vez)
-
-1. En https://portal.azure.com → *Microsoft Entra ID* → *Registros de aplicaciones* → *Nuevo registro*.
-2. Tipos de cuenta: **cuentas personales de Microsoft** (o "cualquier directorio y cuentas personales").
-3. En *Autenticación* activa **Permitir flujos de cliente público** (Sí).
-4. Copia el **Id. de aplicación (cliente)** y pégalo en la pantalla de inicio de sesión o en Ajustes.
-5. Mojang exige que las apps nuevas soliciten autorización para usar sus servicios:
-   https://aka.ms/AppRegInfo. Mientras no la aprueben, el paso final da error 403 y la app lo explica.
-
-## Premium
-
-La compra todavía no existe: requiere Google Play Billing o un servidor de licencias. Para probar la interfaz, en
-Ajustes → Acerca de toca 7 veces la versión (modo desarrollador) y aparecerá el interruptor de Premium local.
-
-## Lo que todavía NO está (sin rodeos)
-
-- **Minecraft aún no arranca.** JUGAR valida cuenta y archivos, combina los JSON de versión, expande los argumentos y guarda
-  el comando completo (`instances/<perfil>/last-launch.txt`), pero falta el motor que ejecuta Java dentro de Android:
-  un runtime ARM (8/17/21), las librerías nativas de LWJGL y la capa gráfica OpenGL. Es el siguiente gran paso y conviene
-  hacerlo sobre componentes de código abierto de PojavLauncher respetando su licencia (LGPL-3.0).
-- Forge y NeoForge: se descarga el instalador oficial; ejecutarlo necesita ese mismo runtime de Java.
-- Premium sin cobro real (ver arriba). Los idiomas (traducciones) y las notificaciones no están hechos.
-- Los data packs se guardan en la carpeta `datapacks` del perfil; hay que copiarlos a un mundo.
-- Las descargas corren con la app abierta. El APK release va firmado con la llave de debug (sirve para instalar).
-
-## Estructura
+## Cómo funciona
 
 ```
-app/src/main/java/com/ghost/launcher/
-  auth/       cuentas, Microsoft/Xbox/Minecraft, cifrado Keystore
-  core/       ajustes, registros, actividad reciente
-  launch/     preparación del lanzamiento (argumentos, classpath, options.txt)
-  modrinth/   API, contenido por perfil, modpacks .mrpack
-  premium/    cosméticos Premium
-  skin/       visor 3D y biblioteca de skins
-  theme/      temas y GlassCard
-  ui/         pantallas (Inicio, Skins, Modrinth, Ajustes, Perfil, Login…) y efectos
-  versions/   catálogo, perfiles, instalador
-  downloads/  administrador de descargas
-tools/gen_skins.py   genera las skins originales (PNG) de app/src/main/assets/skins
+tu repo (ghostui/ app/ engine/)          Amethyst-Android (versión fija, LGPLv3)
+        │                                              │
+  job "ui": compila la interfaz  ──► ghostui-release.aar
+                                                       │
+  job "engine": descarga Amethyst + aplica engine/apply_overlay.py + añade el .aar ──► GhostLauncher-debug.apk
 ```
+
+- `ghostui/` — toda la interfaz (Kotlin + Compose): Inicio, Skins 3D, Modrinth, Ajustes, cuentas…
+- `app/` — app independiente que solo muestra la interfaz.
+- `engine/GhostEngineBridge.java` — puente: traduce JUGAR a las estructuras de Amethyst (cuenta, perfil, RAM, arranque).
+- `engine/apply_overlay.py` — parches mínimos a Amethyst (monta la interfaz Ghost, cambia nombre e id de la app). Si
+  Amethyst cambia y un parche no encaja, el flujo falla con un mensaje claro en vez de generar un APK incompleto.
+
+Al pulsar **JUGAR**: Ghost renueva la sesión Microsoft, guarda la cuenta y el perfil en el formato del motor y el motor
+descarga lo que falte (runtime de Java, librerías, recursos) y arranca el juego. Mientras tanto, el progreso real del motor
+se ve en Inicio.
+
+## Primera prueba recomendada
+
+1. Instala `GhostLauncher-debug.apk`, abre y toca **Explorar sin iniciar sesión** o inicia sesión (ver más abajo).
+2. **Versiones** → *Nuevo perfil* → Releases → **1.8.9** o **1.12.2** (Java 8), cargador Vanilla → *Crear e instalar*.
+3. **Inicio** → **JUGAR**. La primera vez el motor descarga el runtime de Java 8.
+4. Si falla: **Ajustes → Registros → Compartir** y mándame el texto; el motor además guarda sus propios registros.
+
+Para versiones nuevas (1.17+) el motor descarga Java 17 o 21 al primer uso. Forge y NeoForge **no** se lanzan todavía desde Ghost.
+
+## Cuenta Microsoft
+
+Necesita un Client ID de tu propia app de Azure (flujo por código de dispositivo):
+1. https://portal.azure.com → *Microsoft Entra ID* → *Registros de aplicaciones* → *Nuevo registro* (cuentas personales).
+2. *Autenticación* → permitir flujos de cliente público.
+3. Pega el *Id. de aplicación (cliente)* en la pantalla de inicio de sesión.
+4. Mojang exige autorizar apps nuevas: https://aka.ms/AppRegInfo. Hasta que lo aprueben, el último paso da error 403.
+
+Ghost nunca ve tu contraseña. Sin cuenta, el modo invitado explora el launcher pero **no** permite jugar.
+
+## Estado real
+
+Hecho (escrito, sin probar en teléfono): rediseño, personaje 3D, skins, cuentas, Modrinth, perfiles, ajustes, puente al motor.
+Pendiente: Ghost Store y Coins, misiones, Ghost Client, multijugador, Spotify, controles propios, gestor de archivos, web.
+Los ajustes de renderizador y controles del motor se abren desde **Ajustes → Pantallas clásicas del motor**.
+El APK release con motor no se genera: Amethyst firma el release con una llave privada que no tenemos.
+
+Las licencias están en `LICENSES.md`.

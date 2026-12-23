@@ -26,10 +26,11 @@ object ProfileStore {
     var selectedId by mutableStateOf<String?>(null)
         private set
 
-    fun init(ctx: Context) {
+    /** [engineRoot]: carpeta .minecraft del motor; si es null se usa una carpeta propia de la app. */
+    fun init(ctx: Context, engineRoot: File? = null) {
         if (::prefs.isInitialized) return
         prefs = ctx.getSharedPreferences("profiles", Context.MODE_PRIVATE)
-        gameDir = File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "game").apply { mkdirs() }
+        gameDir = (engineRoot ?: File(ctx.getExternalFilesDir(null) ?: ctx.filesDir, "game")).apply { mkdirs() }
         _profiles.value = load()
         selectedId = prefs.getString("selected", null)
     }

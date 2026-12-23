@@ -246,6 +246,21 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
             }
         }
 
+        // ── Motor de ejecución ──
+        if (com.ghost.launcher.GhostUi.engine.isAvailable()) {
+            GlassCard(Modifier.fillMaxWidth().enter(5)) {
+                Text("Motor de ejecución", fontWeight = FontWeight.Bold)
+                Text(
+                    "Amethyst (LGPLv3) ejecuta Minecraft. Sus ajustes de renderizador, controles y Java siguen en su pantalla clásica.",
+                    color = cs.onSurfaceVariant, fontSize = 13.sp
+                )
+                OutlinedButton(
+                    onClick = { com.ghost.launcher.GhostUi.engine.openClassic() },
+                    modifier = Modifier.padding(top = 6.dp)
+                ) { Text("Abrir pantallas clásicas del motor") }
+            }
+        }
+
         // ── Registros ──
         GlassCard(Modifier.fillMaxWidth().enter(6)) {
             Text("Registros", fontWeight = FontWeight.Bold)

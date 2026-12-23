@@ -51,7 +51,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import com.ghost.launcher.GhostUi
 import com.ghost.launcher.auth.AccountStore
+import com.ghost.launcher.auth.MsAuth
 import com.ghost.launcher.core.RecentActivity
 import com.ghost.launcher.core.Settings
 import com.ghost.launcher.downloads.DlState
@@ -165,9 +167,34 @@ fun HomeScreen(onGo: (Section) -> Unit) {
     fun play() {
         val acc = AccountStore.active
         notice = null
+        val eng = GhostUi.engine
         when {
             profile == null -> notice = "Crea un perfil en Versiones para poder jugar."
             acc == null -> notice = "Para jugar necesitas iniciar sesión con una cuenta de Microsoft que tenga Minecraft Java."
+            eng.isAvailable() -> scope.launch {
+                launching = true
+                step = "Verificando cuenta…"
+                try {
+                    if (profile.state != ProfileState.READY) {
+                        notice = if (profile.state == ProfileState.WAITING_RUNTIME)
+                            "Forge y NeoForge todavía no se pueden lanzar desde Ghost. Usa Vanilla, Fabric o Quilt."
+                        else "Primero instala el perfil en la sección Versiones."
+                    } else {
+                        val fresh = MsAuth.ensureFresh(acc)
+                        val err = eng.launch(
+                            profile.id, profile.name, profile.launchId, profile.jvmArgs, profile.ramMb,
+                            ProfileStore.instanceDir(profile.id), fresh.name, fresh.uuid, fresh.mcToken,
+                            fresh.refreshToken, fresh.mcExpiry
+                        )
+                        if (err != null) notice = err
+                    }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    notice = e.message ?: "No se pudo iniciar"
+                }
+                launching = false
+            }
             else -> scope.launch {
                 launching = true
                 step = ""
@@ -204,10 +231,18 @@ fun HomeScreen(onGo: (Section) -> Unit) {
                 }
                 Spacer(Modifier.height(14.dp))
                 PlayButton(
-                    "JUGAR", enabled = profile != null, busy = launching,
+                    "JUGAR", enabled = profile != null, busy = launching || GhostUi.progressText != null,
                     onClick = { play() }, modifier = Modifier.fillMaxWidth()
                 )
                 if (launching) Text(step, color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp))
+                GhostUi.progressText?.let { t ->
+                    Text(t, color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
+                    if (GhostUi.progressPercent in 0..100) {
+                        LinearProgressIndicator(progress = { GhostUi.progressPercent / 100f }, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                    } else {
+                        LinearProgressIndicator(Modifier.fillMaxWidth().padding(top = 4.dp))
+                    }
+                }
                 if (notice != null) Text(notice!!, color = cs.error, fontSize = 13.sp, modifier = Modifier.padding(top = 6.dp), textAlign = TextAlign.Center)
             }
         }
@@ -222,7 +257,7 @@ fun HomeScreen(onGo: (Section) -> Unit) {
             StatusRow("Perfil", stateLabel(profile) + (progress[profile?.id]?.let { " · ${it.stage}" } ?: ""))
             StatusRow("Runtime de Java", listOf(8, 17, 21).joinToString(" · ") { "J$it ${if (JavaRuntime.find(it) != null) "✔" else "✘"}" })
             StatusRow("Descargas", "${tasks.count { it.state == DlState.RUNNING }} en curso · ${tasks.count { it.state == DlState.DONE }} listas")
-            if (JavaRuntime.find(17) == null && JavaRuntime.find(8) == null && JavaRuntime.find(21) == null) {
+            if (!GhostUi.engine.isAvailable() && JavaRuntime.find(17) == null && JavaRuntime.find(8) == null && JavaRuntime.find(21) == null) {
                 Text(
                     "El motor de ejecución de Java para Android aún no está integrado: JUGAR prepara todo, pero Minecraft todavía no arranca.",
                     color = cs.onSurfaceVariant, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp)

@@ -6,4 +6,4 @@ dependencyResolutionManagement {
     repositories { google(); mavenCentral() }
 }
 rootProject.name = "GhostLauncher"
-include(":app")
+include(":ghostui", ":app")
