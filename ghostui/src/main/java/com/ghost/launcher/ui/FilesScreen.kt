@@ -185,6 +185,7 @@ fun FilesScreen() {
                                         val t = uniqueTarget(dir, src.name)
                                         if (move) {
                                             if (!src.renameTo(t)) { src.copyRecursively(t); src.deleteRecursively() }
+                                            Unit
                                         } else src.copyRecursively(t)
                                     }
                                     clip = null
