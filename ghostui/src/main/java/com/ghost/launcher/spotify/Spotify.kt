@@ -59,7 +59,7 @@ object Spotify {
         }
     }
 
-    fun setClientId(id: String) {
+    fun updateClientId(id: String) {
         clientId = id.trim()
         prefs.edit().putString("cid", clientId).apply()
     }

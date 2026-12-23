@@ -193,7 +193,7 @@ fun SettingsScreen(onGo: (Section) -> Unit) {
                 color = cs.onSurfaceVariant, fontSize = 12.sp
             )
             OutlinedTextField(spId, { spId = it }, label = { Text("Client ID de Spotify") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = { com.ghost.launcher.spotify.Spotify.setClientId(spId) }, modifier = Modifier.padding(top = 6.dp)) { Text("Guardar") }
+            OutlinedButton(onClick = { com.ghost.launcher.spotify.Spotify.updateClientId(spId) }, modifier = Modifier.padding(top = 6.dp)) { Text("Guardar") }
         }
 
         // ── Archivos y almacenamiento ──
